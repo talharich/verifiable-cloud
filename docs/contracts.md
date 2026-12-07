@@ -57,3 +57,14 @@ segments and cycles are only filled by execute tasks.
   "receipt_b64": "<final receipt from the engine>"
 }
 The bank accepts only if the receipt verifies, the journal's action hash equals sha256(action) of what it received, the journal's model hash is the one registered as certified, and the verdict is approve. The nonce stops one proof being reused for a second transfer.
+
+## Additions (Day 1 night, pending Eisha's OK)
+
+### 5. Finalize input
+The finalize task uses input_key = the root (fully joined) receipt. The journal is always stored by the execute step at jobs/<job_id>/journal.bin, and finalize reads it from there.
+
+### 6. Segment po2
+The execute task message carries an optional "segment_po2" field (copied from the job submit; default 20 if missing).
+
+### 7. Input blobs
+For high/medium jobs the input is encrypted with the same per-job key and format as segments: 12-byte random nonce followed by AES-256-GCM ciphertext+tag. That exact format is used everywhere.
