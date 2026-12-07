@@ -13,8 +13,8 @@ Rule kept all night: never two heavy jobs (real proving or a big cargo build) at
 |---|---|---|
 | 1. Day 1 finish | **done** | All 4 real runs at po2 19 succeeded (2, 8, 16, 32 chunks). Table in section 2. Commit `b974191` |
 | 2. split, prove, merge | **done, works on real proofs** | 4 chunks proven separately, lifted, joined as a tree, verified. Final proof 218.1 KB vs 1047.7 KB unmerged. Section 2 |
-| 3. vc-worker | code written | Decisions 5 to 7 applied (default po2 20, encrypted inputs, finalize reads input_key + journal.bin). Waiting for build |
-| 4. vc-verify + programs.json | code written | vc-verify also decodes the agreed safety journal. programs.json goes to `guests/programs.json` |
+| 3. vc-worker | **dev e2e passes**; real e2e running | `worker/tests/e2e.sh`: one job through Redis (execute, 4 proves, join tree, finalize) against the mock control plane; vc-verify VALID; encrypted input + segments at rest; heartbeat; SIGTERM exit 0 + heartbeat removed. Failure paths checked: wrong key, missing key, unknown kind, unknown program, path escape → each reports status "error". Decisions 5 to 7 applied |
+| 4. vc-verify + programs.json | **done** | Real receipt → VALID (exit 0); one flipped byte → INVALID (exit 1); right receipt + wrong image ID → INVALID (claim digest mismatch). Decoded output of an invalid receipt is labelled "UNVERIFIED". `--json` for the bank. Decodes hash_loop and the agreed safety journal. `worker/scripts/make_programs_json.sh` writes `guests/programs.json` |
 | 5. fixed-point model | **done** | `guests/fixedlin`: no_std Q16.16, dot + bias + threshold, weights from input. 7 hand-computed maths tests pass; builds for the zkVM target. Commit `4981cae` |
 | 6. DemoBank | logic + HTTP done | 16 tests pass in `demo/.venv` (logic + FastAPI TestClient, stub verifier = plumbing). 2 real-receipt tests wait for a real receipt |
 | 7. Dockerfile | written, not built | per your answer: Docker skipped tonight |
