@@ -1,0 +1,9 @@
+[package]
+name = "fixedlin"
+version = "0.1.0"
+edition = "2021"
+description = "no_std fixed-point (Q16.16) linear model: dot product + bias + threshold. Shared by the fraud and safety guests."
+
+[dependencies]
+
+[workspace]
