@@ -1,0 +1,120 @@
+# vc-worker
+
+The worker for the verifiable-cloud proof engine. It takes tasks from Redis, runs one step of a
+RISC Zero proof (execute, prove, join or finalize), stores the output in blob storage, and reports
+to the control plane. Contracts: `docs/contracts.md` (sections 2, 3 and 4, plus additions 5 to 7).
+
+Pinned versions: risc0-zkvm **3.1.0** (cargo-risczero / r0vm 3.1.0). The worker proves **in-process**
+(risc0-zkvm feature `prove`); it does not need the `r0vm` binary at runtime.
+
+## Build and run
+
+```bash
+cd worker
+cargo build --release --bins          # vc-worker, vc-verify, vc-crypt, vc-imageid, split_prove_merge
+./scripts/make_programs_json.sh       # builds every guest, writes guests/programs.json
+
+CONTROL_URL=http://127.0.0.1:8000 ./target/release/vc-worker --pool private --id priv-vm-1
+```
+
+`--pool <name>` (required) chooses the queue `q:<name>`. `--id` sets the worker id (else `WORKER_ID`,
+else `<pool>-<hostname>-<pid>`). Stop it with **SIGTERM** (or Ctrl-C). It finishes the task it is
+running, reports it, deletes its heartbeat key and exits 0. A task in progress is never cut off,
+so a real `prove` can take minutes to stop.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONTROL_URL` | **required** | Base URL of the control plane. Results go to `POST $CONTROL_URL/tasks/{task_id}/done`. |
+| `REDIS_URL` | `redis://127.0.0.1:6379/` | Redis holding the task queues and heartbeats. |
+| `BLOB_DIR` | `worker/.blobs` | Root folder of the local blob store (see "Blob storage"). |
+| `PROGRAMS_JSON` | `guests/programs.json` | Program registry: name, ELF path, image ID. |
+| `WORKER_ID` | `<pool>-<hostname>-<pid>` | Worker id, used when `--id` is not given. |
+| `RISC0_DEV_MODE` | unset | `1` = dev mode. Every step runs, but receipts are **fake** and the final receipt only verifies for a verifier that also has dev mode on. Never set it in production. |
+| `RUST_LOG` | unset | risc0 tracing, e.g. `RUST_LOG=info`. |
+
+## Redis keys
+
+| Key | Type | Who writes | Meaning |
+|---|---|---|---|
+| `q:<pool>` | list | control plane `RPUSH`, worker `BLPOP` (2 s timeout) | Task messages (contract 2), one JSON string per item. |
+| `worker:<id>` | string | worker, `SET ... EX 15` every 5 s | Heartbeat (contract 4): `{"worker_id","pool","state":"idle"|"busy","task_id"}`. Deleted on clean shutdown; otherwise it expires 15 s after the worker dies. |
+
+The worker never touches any other key. A message that is not valid JSON is logged and dropped.
+If it at least contains a `task_id`, an `error` result is reported for it.
+
+## Tasks (contract 2) and what each one does
+
+| kind | Reads | Writes | Result extras |
+|---|---|---|---|
+| `execute` | `input_key` (decrypted if `enc_key_b64`) | `jobs/<job_id>/seg/<i>.bin` for every segment (encrypted if key), `jobs/<job_id>/journal.bin` (plaintext) | `segments`, `cycles` (= total cycles); `output_key` = task's `output_key` or `jobs/<job_id>/seg/` |
+| `prove` | `segment_key` (decrypted if key); for the last segment also `jobs/<job_id>/journal.bin` | `output_key`: lifted **succinct** receipt | none |
+| `join` | `left_key`, `right_key` (succinct receipts, **left = earlier segments**) | `output_key`: joined succinct receipt | none |
+| `finalize` | `input_key` = root (fully joined) receipt, `jobs/<job_id>/journal.bin` | `output_key`: full `Receipt`, **verified against the program's image ID** before saving | none |
+
+- `segment_po2` (optional, execute only): chunk size as a power of two, **default 20**. On the 7.6 GB
+  laptop a real prove at 20 runs out of memory; 19 peaks at about 4.7 GB.
+- Joins must be over **consecutive** ranges, left before right: (0+1), (2+3), then (0-1 + 2-3).
+  An odd one out is carried up a level unchanged. Key naming used by the e2e test: leaves
+  `jobs/J/rcpt/<i>.bin`, joined ranges `jobs/J/rcpt/<a>-<b>.bin`.
+- A task in a pool other than `public` **must** carry `enc_key_b64` for execute/prove; otherwise it
+  fails with an error and nothing is written in plaintext.
+- `program` must be a name in `programs.json`. The worker checks that the ELF still hashes to the
+  listed image ID, and refuses to run if programs.json is stale.
+
+Result (contract 3): `status` is `"ok"` or `"error"` (with `error` text); `started_at`/`ended_at`
+are Unix seconds (float). The report is retried 3 times. If all attempts fail, the worker logs
+`GAVE UP` and moves on, so the control plane should treat a task with no result as failed after a
+timeout.
+
+## Blob storage
+
+Keys are `/`-separated paths like `jobs/j_12/seg/3.bin`. Only the **local-folder backend** exists:
+key `K` is the file `$BLOB_DIR/K`. Writes go to a temp file and are then renamed, so a reader never
+sees half a blob. Keys with `..`, a leading `/`, `\` or empty parts are rejected.
+TODO: MinIO/S3 backend (same `BlobStore` trait in `src/blob.rs`).
+
+Blob formats (all bincode 1.3 of risc0-zkvm 3.1.0 types):
+
+| Blob | Content |
+|---|---|
+| `input.bin` | raw guest input bytes, passed with `ExecutorEnvBuilder::write_slice` (for hash_loop: `u32` loops, little-endian) |
+| `seg/<i>.bin` | `risc0_zkvm::Segment` |
+| `rcpt/*.bin` | `SuccinctReceipt<ReceiptClaim>` |
+| `journal.bin` | raw journal bytes (risc0 serde words) |
+| final receipt | `risc0_zkvm::Receipt` (inner = Succinct; Fake in dev mode) |
+
+## Encryption format
+
+The same format is used everywhere (contract addition 7): job inputs and segments of **high/medium**
+jobs, i.e. whenever the task has `enc_key_b64`.
+
+```
+blob = nonce (12 random bytes) || AES-256-GCM(key, nonce, plaintext)   # ciphertext followed by the 16-byte tag
+key  = base64-decode(enc_key_b64), exactly 32 bytes;  no associated data
+```
+
+A wrong key or any changed byte makes decryption fail, and the task reports an error. Receipts and
+the journal are not encrypted: they are proofs and public output. Tool: `vc-crypt enc|dec <key_b64> <in> <out>`.
+
+## Other tools
+
+- `vc-verify <receipt> --program <name> [--programs file] [--json]`: prints `VALID`/`INVALID` and
+  the decoded output (hash_loop and agent_safety_check are known; others show journal hex). Exit
+  0 = valid, 1 = invalid, 2 = usage error. `--json` gives one JSON line (used by DemoBank).
+- `vc-imageid <elf>`: image ID of a guest ELF.
+- `split_prove_merge <elf> <loops> [po2]`: the single-machine split, prove, lift, join, verify
+  test (Task 2). Writes step timings to `bench/results/split_merge_steps.csv`.
+
+## Tests
+
+```bash
+cargo test --release                       # blob store + AES-GCM unit tests
+tests/e2e.sh dev 400 19 private           # full job through Redis + mock control plane, dev mode
+nohup tests/e2e.sh real 400 19 private > ../bench/results/logs/e2e_real.log 2>&1 &   # real proofs
+```
+
+`tests/mock_control.py` is the mock control plane. It logs every `POST /tasks/{id}/done` to a JSONL
+file. The e2e test checks every task result, `vc-verify` on the final receipt, that segments at
+rest are encrypted, the heartbeat, and a clean SIGTERM shutdown.

@@ -1,0 +1,23 @@
+[1796682208.638] vc-worker e2e-real-worker listening on q:private (dev_mode=false, blobs=/home/hp/verifiable-cloud/worker/.blobs/e2e-20261208-032327/blobs, control=http://127.0.0.1:18080)
+[1796682209.671] task t_20261208-032327_1 (execute job j_e2e_real_20261208-032327 program hash_loop)
+[1796682209.740]   execute: 4 segments, 2097152 cycles, journal 132 B, encrypted=true
+[1796682209.740]   ok in 0.07s -> jobs/j_e2e_real_20261208-032327/seg/
+[1796682210.729] task t_20261208-032327_2 (prove job j_e2e_real_20261208-032327 program hash_loop)
+[1796682323.408]   ok in 112.68s -> jobs/j_e2e_real_20261208-032327/rcpt/0.bin
+[1796682323.412] task t_20261208-032327_3 (prove job j_e2e_real_20261208-032327 program hash_loop)
+[1796682436.904]   ok in 113.49s -> jobs/j_e2e_real_20261208-032327/rcpt/1.bin
+[1796682436.906] task t_20261208-032327_4 (prove job j_e2e_real_20261208-032327 program hash_loop)
+[1796682550.110]   ok in 113.20s -> jobs/j_e2e_real_20261208-032327/rcpt/2.bin
+[1796682550.112] task t_20261208-032327_5 (prove job j_e2e_real_20261208-032327 program hash_loop)
+[1796682664.544]   ok in 114.43s -> jobs/j_e2e_real_20261208-032327/rcpt/3.bin
+[1796682664.836] task t_20261208-032327_6 (join job j_e2e_real_20261208-032327 program hash_loop)
+[1796682683.708]   ok in 18.87s -> jobs/j_e2e_real_20261208-032327/rcpt/0-1.bin
+[1796682683.710] task t_20261208-032327_7 (join job j_e2e_real_20261208-032327 program hash_loop)
+[1796682702.271]   ok in 18.56s -> jobs/j_e2e_real_20261208-032327/rcpt/2-3.bin
+[1796682702.486] task t_20261208-032327_8 (join job j_e2e_real_20261208-032327 program hash_loop)
+[1796682720.305]   ok in 17.82s -> jobs/j_e2e_real_20261208-032327/rcpt/0-3.bin
+[1796682720.769] task t_20261208-032327_9 (finalize job j_e2e_real_20261208-032327 program hash_loop)
+[1796682720.784]   finalize: receipt verified against image ID
+[1796682720.784]   ok in 0.01s -> jobs/j_e2e_real_20261208-032327/receipt.bin
+[1796682722.813] shutdown requested: no task running, stopping heartbeat
+[1796682722.813] vc-worker stopped cleanly
