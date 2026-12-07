@@ -100,8 +100,14 @@ fn main() {
     println!("final hash starts  : {}", &hash_hex[..16]);
 
     // Append a CSV row.
-    let home = std::env::var("HOME").expect("HOME not set");
-    let path: PathBuf = [home.as_str(), "verifiable-cloud", "bench", "results", "day1_hashloop.csv"].iter().collect();
+    // HASHLOOP_CSV overrides the output file (used by the E5 laptop preview); default = Day 1 CSV.
+    let path: PathBuf = match std::env::var("HASHLOOP_CSV") {
+        Ok(p) => PathBuf::from(p),
+        Err(_) => {
+            let home = std::env::var("HOME").expect("HOME not set");
+            [home.as_str(), "verifiable-cloud", "bench", "results", "day1_hashloop.csv"].iter().collect()
+        }
+    };
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let new_file = !path.exists() || std::fs::metadata(&path).map(|m| m.len() == 0).unwrap_or(true);
     let mut f = OpenOptions::new().create(true).append(true).open(&path).unwrap();
