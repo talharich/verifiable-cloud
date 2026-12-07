@@ -1,0 +1,35 @@
+== split_prove_merge: REAL | loops=400 po2=19 | image d6bca1e6c3ae98a168ce0089f37f4a1ded15218ca347cf487d060b8c32ee3dc3
+[1] execute: 4 chunks, total cycles 2097152, user cycles 1766958, 0.05s
+[2] segment 0: prove 96.44s (268118 B) | [3] lift 18.90s (223154 B)
+[2] segment 1: prove 97.57s (268118 B) | [3] lift 20.50s (223154 B)
+[2] segment 2: prove 97.60s (268118 B) | [3] lift 18.97s (223154 B)
+[2] segment 3: prove 99.33s (268278 B) | [3] lift 19.00s (223206 B)
+[4] join level 1: 0-0 + 1-1 in 18.58s
+[4] join level 1: 2-2 + 3-3 in 18.34s
+[4] join level 2: 0-1 + 2-3 in 18.39s
+    saved final receipt to /home/hp/verifiable-cloud/worker/.blobs/fixtures/hash_loop_400_real.receipt
+[5] finalize + verify against image ID: OK in 0.015s
+== RESULT: VERIFIED (real succinct receipt) | chunks 4 | final receipt 218.1 KB | total 523.7s | peak RAM 4712 MB | hash starts d2115d6aa3621f32
+	Command being timed: "./target/release/split_prove_merge ../guests/hashloop/target/riscv-guest/methods/hash_loop/riscv32im-risc0-zkvm-elf/release/hash_loop.bin 400 19"
+	User time (seconds): 5802.50
+	System time (seconds): 25.74
+	Percent of CPU this job got: 1112%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 8:43.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4825408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 7303133
+	Voluntary context switches: 74830
+	Involuntary context switches: 49382
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 536
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
