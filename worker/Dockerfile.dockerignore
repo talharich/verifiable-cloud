@@ -1,0 +1,6 @@
+**/target
+**/.blobs
+**/.venv
+**/*.db
+bench
+.git
