@@ -1,0 +1,7 @@
+{
+  "certified_model_hash": "",
+  "program": "agent_safety_check",
+  "vc_verify": "../../worker/target/release/vc-verify",
+  "programs_json": "../../guests/programs.json",
+  "db": "bank.db"
+}
