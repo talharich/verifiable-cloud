@@ -1,0 +1,10 @@
+label,loops,chunk_po2,run,status,detail
+laptop preview not final E5,400,18,1,ok,
+laptop preview not final E5,400,18,2,ok,
+laptop preview not final E5,400,18,3,ok,
+laptop preview not final E5,400,19,1,ok,
+laptop preview not final E5,400,19,2,ok,
+laptop preview not final E5,400,19,3,ok,
+laptop preview not final E5,400,20,1,failed,out of memory (kernel OOM kill)
+laptop preview not final E5,400,20,2,skipped,po2 20 already ran out of memory
+laptop preview not final E5,400,20,3,skipped,po2 20 already ran out of memory

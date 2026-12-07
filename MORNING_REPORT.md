@@ -1,6 +1,6 @@
 # Morning report: Part 1 overnight (branch `part1-overnight`, not pushed)
 
-_Last updated: 2026-12-08 03:40 PKT. Tasks 1 to 7 and extras A to C are done; D (laptop preview) is running._
+_Last updated: 2026-12-08 04:27 PKT. Everything in the queue is finished; nothing is running._
 
 Machine: WSL2 Ubuntu on Windows laptop, 12 CPU threads, 7.6 GB RAM for WSL (+2 GB swap), no GPU.
 Chrome was open on Windows during Day 1 runs 1 to 3 and the start of run 4; you closed it at about
@@ -23,7 +23,7 @@ Rule kept all night: never two heavy jobs (real proving or a big cargo build) at
 | A. DemoBank FastAPI | **done** | `demo/bank/app.py` (`create_app` factory), canonical.py hashing, journal = agreed 264-byte layout, HTTP tests via TestClient. Commit `e008212` |
 | B. agent_safety guest | **done (dev mode)** | `guests/agent_safety`: action + policy (version, max amount, recipient allow-list, allowed types) + model bytes all from input. Passes → agreed 264-byte journal; any failed check panics, so no receipt can exist. Classifier = marked TODO for Eisha. 11 of 11 dev-mode cases pass; action hash equals Python canonical.py. Image ID `dc87f19a…` in programs.json. Not proven for real yet. Commit `39c3342` |
 | C. worker/README.md | **done** (commit `9025a00`) | run, env vars, Redis keys, blob paths and formats, encryption format, tools, tests |
-| D. segment-size preview | running | `bench/e5_laptop_preview.sh`: 400 loops at po2 18/19/20, 3 real runs each. **Laptop preview, not final E5** |
+| D. segment-size preview | **done** (po2 20 out of memory) | **Laptop preview, not final E5.** po2 18 and 19: 3 real runs each, medians in section 2. po2 20: first run killed for running out of memory, so the 2 remaining repeats were skipped |
 
 ## 2. Real numbers
 
@@ -120,6 +120,25 @@ encrypted), driven through Redis with contract-format tasks. Times are the worke
 With one worker everything runs one after another, so this matches Task 2 (prove + lift about
 116 s per chunk there). With 4 workers the 4 prove tasks could run at once; not measured yet.
 
+### D. Segment-size preview: **LAPTOP PREVIEW, NOT FINAL E5**
+
+Same job each time: hash loop, 400 loops (2,097,152 total cycles), Day 1 host (`default_prover` + `r0vm`,
+composite receipt), Chrome closed, nothing else heavy running. Medians of 3 real runs.
+Source: `bench/results/e5_laptop_preview.csv` (medians), `..._runs.csv` (each run), `..._status.csv`,
+log `bench/results/logs/e5_laptop_preview.log`. Final E5 numbers come from the cloud machines.
+
+| Chunk size | Chunks | Runs | Median proof time (min to max) | Median check time | Median proof size | Median peak RAM |
+|---|---|---|---|---|---|---|
+| po2 18 | 8 | 3 | 461.88 s (458.96 to 462.47) | 126.85 ms | 1999.5 KB | 2371 MB |
+| po2 19 | 4 | 3 | 467.84 s (467.20 to 468.23) | 68.37 ms | 1047.7 KB | 4709 MB |
+| po2 20 | 2 | 1 tried | **out of memory**: killed after about 80 s; r0vm had reached 7,180,872 KB (about 7.0 GB) of RAM | | | |
+
+In plain words (laptop preview only):
+- **Total proof time hardly depends on chunk size here** (about 462 s vs 468 s for the same work).
+- **RAM roughly doubles each step up**: about 2.4 GB at 18, 4.7 GB at 19, more than 7.0 GB at 20 (the kill point is a lower bound, not the real peak).
+- **Smaller chunks give a bigger composite proof and slower checking** (more chunk proofs). Task 2's merging removes that: the merged proof stays about 218 KB.
+- For the cloud: po2 18 makes twice as many chunks to spread over workers at half the RAM per worker, which may suit small VMs. That is for the real E5 runs to show.
+
 ## 3. Blockers / failed
 
 - **Day 1 at chunk size po2 20 does not fit in this machine's RAM.** Run 1 (200 loops, 1 chunk) was killed by the kernel out-of-memory killer after 398 s (r0vm at about 7 GB resident; WSL has 7.6 GB). All real Day 1 rows are therefore at **po2 19**. Log: `bench/results/real_run_po2_20.log`. Note: the contract default po2 is 20, so a cloud VM proving at 20 needs clearly more than 8 GB.
@@ -132,7 +151,7 @@ With one worker everything runs one after another, so this matches Task 2 (prove
 - **Safety journal binds only `policy_version`, not the policy contents.** A prover could pass a looser policy with the same version number. Options: commit a policy hash, or have the bank map version to an expected policy. I did not change the agreed layout.
 - **The DemoBank certified model hash must stay empty until the classifier exists.** The guest's model_hash is just sha256 of the model bytes it was given; no classifier runs on them yet.
 - **Encryption protects segments at rest, not from the worker that proves them.** A prove task has to decrypt its segment, and a segment contains the guest's memory, which includes the secret input. So any worker given `enc_key_b64` can see the input. Proposal: high-sensitivity prove tasks only go to the private pool (the control plane's routing). Team decision.
-- **Default po2 20 vs RAM.** The agreed default is 20, but a real prove at 20 did not fit in 7.6 GB, while 19 peaked at about 4.7 GB. Either size the cloud workers for 20 (well above 8 GB; I could not measure how much) or make 19 the default.
+- **Default po2 20 vs RAM.** The agreed default is 20, but a real prove at 20 did not fit in 7.6 GB twice (Day 1 and preview D; killed at about 7.0 GB), while 19 peaked at about 4.7 GB and 18 at about 2.4 GB. Either size the cloud workers for 20 (well above 8 GB; I could not measure how much) or make 19 the default.
 - **Lost results.** The worker retries a result report 3 times and then gives up (logged). The control plane should treat a task with no result after a timeout as failed and re-queue it. That's the control plane's side (Talha).
 
 ## 5. Check it in 2 minutes
