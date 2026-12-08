@@ -7,10 +7,42 @@ _Last updated: 2026-12-09 (morning fixes, section 0). Overnight part last update
 | Fix | What changed | Checked by |
 |---|---|---|
 | Merge overhead | The overnight figure was wrong. Correct: 523.70 s merged vs 463.64 s unmerged for the same job = **about 13% more** (section 2, Task 2). | arithmetic on the two measured totals |
-| Default `segment_po2` = **19** | Worker (`DEFAULT_SEGMENT_PO2`), `docs/contracts.md` addition 6, `worker/README.md`. Reason: a real prove at 20 did not fit in 7.6 GB; 19 peaks at about 4.7 GB. | worker rebuilt; `cargo test --release` passes; e2e (dev) passes. The e2e sends `segment_po2` explicitly, so the default-when-missing path itself was not run |
-| `policy_hash` in the safety journal | Journal is now (action_hash, model_hash, **policy_hash**, policy_version, verdict) = 392 bytes. policy_hash = sha256 of the canonical-JSON policy (same code as the action hash). The guest now reads the policy as JSON text, rejects unknown/missing fields, and hashes and applies the same parsed value. DemoBank checks it against `certified_policy_hash` in its config; `python3 demo/bank/bank_core.py policy-hash <file>` prints the value to certify. vc-verify decodes the new layout. New `docs/contracts.md` addition 8. New image ID `9343addf…` in programs.json (hash_loop's unchanged). | guest: **16 of 16 dev-mode cases pass** (dev mode = fake receipts, guest logic only), including: key order does not change policy_hash; a looser policy with the same version gives a different policy_hash; unknown field, missing field, non-JSON policy are rejected. Guest's policy_hash for the test policy (`0a444e7b…`) equals Python's, pinned in a bank test. Log `bench/results/logs/agent_safety_dev.log`. Not proven for real yet; vc-verify's new decoder has not been run on a safety receipt yet (none exists) |
-| DemoBank fails closed | While `certified_model_hash` **or** `certified_policy_hash` is empty, every transfer is refused with 403 as the very first check (before the receipt is even verified, malformed requests included). Shipped `config.json` has both empty. | **21 of 21 bank tests pass** in `demo/.venv` (2 real-receipt tests included), new: fail-closed for empty model / empty policy / both (4 request kinds each, verifier never called, no money moves), HTTP fail-closed, shipped config is fail-closed, wrong policy hash 403, policy hash pinned to guest's |
+| Default `segment_po2` = **19** | Worker (`DEFAULT_SEGMENT_PO2`), `docs/contracts.md` addition 6, `worker/README.md`. Reason: a real prove at 20 did not fit in 7.6 GB; 19 peaks at about 4.7 GB. | worker rebuilt; `cargo test --release` passes; e2e (dev) passes. Default-when-missing path checked too: `e2e.sh dev 400 default` (field left out) gave **4 segments**, which is po2 19 (20 would give 2) |
+| `policy_hash` in the safety journal | Journal is now (action_hash, model_hash, **policy_hash**, policy_version, verdict) = 392 bytes. policy_hash = sha256 of the canonical-JSON policy (same code as the action hash). The guest now reads the policy as JSON text, rejects unknown/missing fields, and hashes and applies the same parsed value. DemoBank checks it against `certified_policy_hash` in its config; `python3 demo/bank/bank_core.py policy-hash <file>` prints the value to certify. vc-verify decodes the new layout. New `docs/contracts.md` addition 8. New image ID `9343addf…` in programs.json (hash_loop's unchanged). | guest: **16 of 16 dev-mode cases pass** (dev mode = fake receipts, guest logic only), including: key order does not change policy_hash; a looser policy with the same version gives a different policy_hash; unknown field, missing field, non-JSON policy are rejected. Guest's policy_hash for the test policy (`0a444e7b…`) equals Python's, pinned in a bank test. Log `bench/results/logs/agent_safety_dev.log`. Later also **proven for real**, see "Real safety proof" below |
+| DemoBank fails closed | While `certified_model_hash` **or** `certified_policy_hash` is empty, every transfer is refused with 403 as the very first check (before the receipt is even verified, malformed requests included). Shipped `config.json` has both empty. | **21 of 21 bank tests passed** at that point, now **27 of 27** (see below), new: fail-closed for empty model / empty policy / both (4 request kinds each, verifier never called, no money moves), HTTP fail-closed, shipped config is fail-closed, wrong policy hash 403, policy hash pinned to guest's |
 | Commit hashes in this report | The hashes cited overnight no longer existed (history was rewritten); replaced with the real ones by matching commit subjects. | `git cat-file -t <hash>` |
+
+### Real safety proof (2026-12-09, after the fixes above)
+
+The agent_safety_check guest (rules part, **no classifier yet**) ran through the real worker with
+**real proofs**: `worker/tests/e2e.sh real` with `PROGRAM=agent_safety_check`, pool `private`
+(input and segment encrypted), `segment_po2` left out (default 19), one worker (I did not check whether Chrome was open on Windows; nothing else heavy ran in WSL).
+Inputs: `demo/bank/tests/fixtures/` (allowed 5,000 PKR transfer, the test policy, placeholder model
+bytes), turned into the guest's input file by the new `host write-input`.
+Source: `bench/results/e2e_tasks.csv` rows with job `j_e2e_real_20261209-030240` (loops = n/a);
+log `bench/results/logs/e2e_real_agent_safety.log`.
+
+| Task | Time | Output |
+|---|---|---|
+| execute | 0.15 s | 1 segment, 262,144 total cycles, journal 392 B |
+| prove chunk 0 (decrypt + prove + lift) | 130.03 s | `rcpt/0.bin` |
+| finalize (wrap + verify) | 0.04 s | `receipt.bin`, 223,642 B, vc-verify **VALID**, kind succinct |
+| **whole job, wall time** | **132.5 s** | |
+
+Peak RAM: 2,403,164 KB (about 2347 MB) maximum resident set size from `/usr/bin/time -v` around the
+whole e2e script (largest single process, which is the proving worker).
+vc-verify decoded the real journal; action hash, model hash and policy hash all equal the Python ones
+(`57daf19f…`, `3cc3e780…`, `0a444e7b…`), policy_version 3, verdict 1.
+
+DemoBank with this real receipt (`RealSafetyReceiptTests`, 6 new tests, real vc-verify; certified
+model hash = hash of the placeholder bytes **in the test only**, shipped config stays empty):
+accepted once (200, balances move), replay 403, tampered amount 403, other certified policy 403,
+other certified model 403, empty certified hashes 403 (fail closed), corrupted receipt 403.
+**27 of 27 bank tests pass.**
+
+Also added: `e2e.sh` takes `PROGRAM`/`INPUT_FILE`/`EXPECT` and `po2=default`; the e2e and the
+safety README document it. Dev-mode e2e runs this morning (rows `mode=dev`): hash loop with po2 left
+out, hash loop with po2 19, safety guest (dev).
 
 Rerun this morning: real Task 2 receipt still `VALID` with the rebuilt vc-verify; canonical JSON cross test OK; worker e2e dev PASS (rows `mode=dev` appended to `bench/results/e2e_tasks.csv`). No real proving was rerun, so every real number below is unchanged from the overnight runs.
 
@@ -33,7 +65,7 @@ Rule kept all night: never two heavy jobs (real proving or a big cargo build) at
 | Decision 4: canonical JSON | **done** | `demo/common/canonical.py` + Rust `guests/canonical` (vc-canonical). Cross test: identical bytes and sha256 on 4 tricky actions (Urdu/emoji, every escape, 64-bit edges, nesting); both reject floats. Commit `37cac47` |
 | Contracts | **done** | Additions 5 to 7 appended to `docs/contracts.md` under "Additions (Day 1 night, pending Eisha's OK)"; existing text untouched (git diff: 11 lines added, 0 removed). Commit `1b15ee4` |
 | A. DemoBank FastAPI | **done** | `demo/bank/app.py` (`create_app` factory), canonical.py hashing, journal = agreed 264-byte layout (now 392 bytes with policy_hash, section 0), HTTP tests via TestClient. Commit `5867a9a` |
-| B. agent_safety guest | **done (dev mode)** | `guests/agent_safety`: action + policy (version, max amount, recipient allow-list, allowed types) + model bytes all from input. Passes → journal (overnight: agreed 264-byte layout; now 392 bytes with policy_hash, section 0); any failed check panics, so no receipt can exist. Classifier = marked TODO for Eisha. Overnight 11 of 11 dev-mode cases passed (now 16 of 16); action hash equals Python canonical.py. Image ID now `9343addf…` in programs.json (was `dc87f19a…`). Not proven for real yet. Commit `908a9e5` |
+| B. agent_safety guest | **done (dev mode)** | `guests/agent_safety`: action + policy (version, max amount, recipient allow-list, allowed types) + model bytes all from input. Passes → journal (overnight: agreed 264-byte layout; now 392 bytes with policy_hash, section 0); any failed check panics, so no receipt can exist. Classifier = marked TODO for Eisha. Overnight 11 of 11 dev-mode cases passed (now 16 of 16); action hash equals Python canonical.py. Image ID now `9343addf…` in programs.json (was `dc87f19a…`). Not proven for real overnight; **proven for real on 2026-12-09** (section 0). Commit `908a9e5` |
 | C. worker/README.md | **done** (commit `9cb8585`) | run, env vars, Redis keys, blob paths and formats, encryption format, tools, tests |
 | D. segment-size preview | **done** (po2 20 out of memory) | **Laptop preview, not final E5.** po2 18 and 19: 3 real runs each, medians in section 2. po2 20: first run killed for running out of memory, so the 2 remaining repeats were skipped |
 
@@ -165,6 +197,7 @@ In plain words (laptop preview only):
 - **The DemoBank certified model hash must stay empty until the classifier exists.** The guest's model_hash is just sha256 of the model bytes it was given; no classifier runs on them yet. The bank now fails closed while it (or the policy hash) is empty: every transfer gets 403.
 - **Encryption protects segments at rest, not from the worker that proves them.** A prove task has to decrypt its segment, and a segment contains the guest's memory, which includes the secret input. So any worker given `enc_key_b64` can see the input. Proposal: high-sensitivity prove tasks only go to the private pool (the control plane's routing). Team decision.
 - ~~Default po2 20 vs RAM~~: **decided and done**: default is 19 (section 0). A real prove at 20 did not fit in 7.6 GB twice; 19 peaked at about 4.7 GB, 18 at about 2.4 GB. The control plane (not Part 1) should use the same default when a job leaves `segment_po2` out.
+- **Docker image (not built).** Docker Desktop is installed on Windows, but its WSL integration is off, so `docker` does not work inside this Ubuntu. Turning it on (Docker Desktop → Settings → Resources → WSL integration → Ubuntu) is your call; after that I can build `worker/Dockerfile`.
 - **Lost results.** The worker retries a result report 3 times and then gives up (logged). The control plane should treat a task with no result after a timeout as failed and re-queue it. That's the control plane's side (Talha).
 
 ## 5. Check it in 2 minutes
@@ -178,7 +211,8 @@ worker/target/release/vc-verify worker/.blobs/fixtures/hash_loop_400_real.receip
 # 2. Full worker end to end in dev mode (about 2 s; expect "== E2E PASS (dev)")
 SKIP_BUILD=1 worker/tests/e2e.sh dev 400 19 private
 
-# 3. DemoBank: all 21 tests incl. the 2 real-receipt ones (expect OK)
+# 3. DemoBank: all 27 tests incl. the 8 real-receipt ones (expect OK)
+SAFETY_RECEIPT=$PWD/worker/.blobs/fixtures/agent_safety_real_worker.receipt \
 HASHLOOP_RECEIPT=$PWD/worker/.blobs/fixtures/hash_loop_400_real_worker.receipt \
 VC_VERIFY=$PWD/worker/target/release/vc-verify PROGRAMS_JSON=$PWD/guests/programs.json \
   demo/.venv/bin/python -W ignore::ResourceWarning -m unittest discover -s demo/bank/tests
