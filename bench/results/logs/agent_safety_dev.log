@@ -1,282 +1,4 @@
-    Updating crates.io index
-     Locking 374 packages to highest compatible versions
-      Adding generic-array v0.14.7 (available: v0.14.9)
-      Adding sha2 v0.10.9 (available: v0.11.3)
-   Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
-   Compiling unicode-ident v1.0.27
-   Compiling libc v0.2.191
-   Compiling version_check v0.9.5
-   Compiling cfg-if v1.0.5
-   Compiling serde_core v1.0.229
-   Compiling libm v0.2.16
-   Compiling generic-array v0.14.7
-   Compiling autocfg v1.5.1
-   Compiling serde v1.0.229
-   Compiling zerocopy v0.8.66
-   Compiling rustversion v1.0.23
-   Compiling once_cell v1.21.4
-   Compiling subtle v2.6.1
-   Compiling paste v1.0.15
-   Compiling const-oid v0.9.6
-   Compiling syn v3.0.10
-   Compiling syn v2.0.119
-   Compiling typenum v1.20.1
-   Compiling getrandom v0.2.17
-   Compiling pin-project-lite v0.2.19
-   Compiling hashbrown v0.17.2
-   Compiling equivalent v1.0.3
-   Compiling thiserror v2.0.21
-   Compiling num-traits v0.2.19
-   Compiling indexmap v2.14.2
-   Compiling crypto-common v0.1.7
-   Compiling block-buffer v0.10.4
-   Compiling digest v0.10.7
-   Compiling winnow v1.0.5
-   Compiling cfg_aliases v0.2.2
-   Compiling ident_case v1.0.1
-   Compiling strsim v0.11.1
-   Compiling toml_datetime v1.1.3+spec-1.1.0
-   Compiling borsh v1.9.0
-   Compiling num-integer v0.1.47
-   Compiling toml_parser v1.1.7+spec-1.1.0
-   Compiling synstructure v0.14.0
-   Compiling toml_edit v0.25.21+spec-1.1.0
-   Compiling rand_core v0.6.4
-   Compiling tracing-core v0.1.36
-   Compiling anyhow v1.0.105
-   Compiling serde_derive v1.0.229
-   Compiling thiserror-impl v2.0.21
-   Compiling proc-macro-crate v3.5.0
-   Compiling zeroize_derive v1.5.0
-   Compiling tracing-attributes v0.1.31
-   Compiling zeroize v1.9.2
-   Compiling num_enum_derive v0.7.6
-   Compiling log v0.4.35
-   Compiling borsh-derive v1.9.0
-   Compiling stability v0.2.1
-   Compiling zerofrom-derive v0.1.8
-   Compiling bytemuck_derive v1.12.1
-   Compiling memchr v2.8.4
-   Compiling tracing v0.1.44
-   Compiling yoke-derive v0.8.4
-   Compiling zerofrom v0.1.8
-   Compiling stable_deref_trait v1.2.1
-   Compiling zmij v1.0.23
-   Compiling smallvec v1.16.6
-   Compiling zerovec-derive v0.11.7
-   Compiling bytes v1.12.2
-   Compiling ppv-lite86 v0.2.21
-   Compiling serde_json v1.0.157
-   Compiling yoke v0.8.4
-   Compiling itoa v1.0.19
-   Compiling rand_chacha v0.3.1
-   Compiling displaydoc v0.2.7
-   Compiling rand v0.8.8
-   Compiling encoding_rs v0.8.44
-   Compiling zerovec v0.11.9
-   Compiling num-bigint-dig v0.8.6
-   Compiling unicode-xid v0.2.6
-   Compiling rustix v1.1.6
-   Compiling getrandom v0.4.4
-   Compiling derive_more-impl v2.1.1
-   Compiling darling_core v0.24.1
-   Compiling fnv v1.0.7
-   Compiling ruint-macro v1.2.1
-   Compiling heck v0.5.0
-   Compiling cpufeatures v0.2.17
-   Compiling futures-core v0.3.34
-   Compiling sha2 v0.10.9
-   Compiling darling_core v0.20.11
-   Compiling enum-ordinalize-derive v4.4.2
-   Compiling camino v1.2.6
-   Compiling find-msvc-tools v0.1.17
-   Compiling allocator-api2 v0.2.22
-   Compiling spin v0.9.9
-   Compiling multiversion_no_op v1.0.0
-   Compiling foldhash v0.1.5
-   Compiling shlex v2.0.1
-   Compiling hashbrown v0.15.5
-   Compiling cc v1.13.0
-   Compiling lazy_static v1.5.1
-   Compiling enum-ordinalize v4.4.2
-   Compiling tinystr v0.8.5
-   Compiling ark-std v0.5.0
-   Compiling num-bigint v0.4.8
-   Compiling ark-serialize-derive v0.5.0
-   Compiling mio v1.2.5
-   Compiling darling_macro v0.20.11
-   Compiling socket2 v0.6.5
-   Compiling darling_macro v0.24.1
-   Compiling utf_types v1.0.0
-   Compiling arrayvec v0.7.9
-   Compiling darling v0.24.1
-   Compiling either v1.19.0
-   Compiling litemap v0.8.3
-   Compiling rand_core v0.9.5
-   Compiling base64ct v1.8.3
-   Compiling writeable v0.6.4
-   Compiling itertools v0.13.0
-   Compiling ark-ff-macros v0.5.0
-   Compiling ark-serialize v0.5.0
-   Compiling pem-rfc7468 v0.7.0
-   Compiling icu_locale_core v2.4.0
-   Compiling serde_with_macros v3.25.0
-   Compiling utf8_iter v1.1.0
-   Compiling ring v0.17.14
-   Compiling tokio v1.54.1
-   Compiling darling v0.20.11
-   Compiling educe v0.6.0
-   Compiling strum_macros v0.27.2
-   Compiling potential_utf v0.1.6
-   Compiling zerotrie v0.2.5
-   Compiling num_enum v0.7.6
-   Compiling ark-ff-asm v0.5.0
-   Compiling blake2 v0.10.6
-   Compiling icu_normalizer_data v2.4.0
-   Compiling icu_properties_data v2.4.0
-   Compiling futures-sink v0.3.34
-   Compiling icu_provider v2.4.0
-   Compiling risc0-zkvm-platform v2.2.3
-   Compiling ark-ff v0.5.0
-   Compiling icu_collections v2.4.0
-   Compiling derive_builder_core v0.20.2
-   Compiling der v0.7.10
-   Compiling http v1.6.0
-   Compiling bytemuck v1.25.2
-   Compiling ahash v0.8.16
-   Compiling percent-encoding v2.3.2
-   Compiling risc0-zkp v3.0.6
-   Compiling hex v0.4.3
-   Compiling risc0-core v3.0.2
-   Compiling http-body v1.1.0
-   Compiling spki v0.7.3
-   Compiling derive_builder_macro v0.20.2
-   Compiling rustls-pki-types v1.16.0
-   Compiling semver v1.0.28
-   Compiling untrusted v0.9.0
-   Compiling httparse v1.10.1
-   Compiling slab v0.4.12
-   Compiling hex-literal v0.4.1
-   Compiling ruint v1.21.1
-   Compiling futures-io v0.3.34
-   Compiling bitflags v2.13.2
-   Compiling futures-task v0.3.34
-   Compiling futures-util v0.3.34
-   Compiling icu_normalizer v2.4.0
-   Compiling icu_properties v2.4.0
-   Compiling pkcs8 v0.10.2
-   Compiling rand v0.9.5
-   Compiling cobs v0.3.0
-   Compiling serde_spanned v0.6.9
-   Compiling toml_datetime v0.6.11
-   Compiling num-iter v0.1.46
-   Compiling core_detect v1.0.0
-   Compiling tower-service v0.3.3
-   Compiling simdutf8 v0.1.5
-   Compiling rustls v0.23.48
-   Compiling try-lock v0.2.5
-   Compiling scopeguard v1.2.0
-   Compiling toml_write v0.1.2
-   Compiling linux-raw-sys v0.12.1
-   Compiling winnow v0.7.15
-   Compiling syn v1.0.109
-   Compiling want v0.3.2
-   Compiling toml_edit v0.22.27
-   Compiling idna_adapter v1.2.2
-   Compiling postcard v1.2.0
-   Compiling ark-poly v0.5.0
-   Compiling pkcs1 v0.7.5
-   Compiling hashlink v0.10.0
-   Compiling form_urlencoded v1.2.3
-   Compiling rustls-webpki v0.103.17
-   Compiling signature v2.2.0
-   Compiling derive_more v2.1.1
-   Compiling aho-corasick v1.1.5
-   Compiling tracing-subscriber v0.2.25
-   Compiling atomic-waker v1.1.2
-   Compiling fastrand v2.5.0
-   Compiling arraydeque v0.5.1
-   Compiling elf v0.7.4
-   Compiling regex-syntax v0.8.12
-   Compiling option-ext v0.2.0
-   Compiling dirs-sys v0.5.0
-   Compiling risc0-binfmt v3.0.6
-   Compiling yaml-rust2 v0.10.4
-   Compiling ark-relations v0.5.1
-   Compiling tempfile v3.27.0
-   Compiling hyper v1.13.1
-   Compiling toml v0.8.23
-   Compiling regex-automata v0.4.19
-   Compiling ark-ec v0.5.0
-   Compiling rsa v0.9.10
-   Compiling idna v1.1.0
-   Compiling strum v0.27.2
-   Compiling futures-channel v0.3.34
-   Compiling serde_with v3.25.0
-   Compiling sync_wrapper v1.0.3
-   Compiling cargo-platform v0.1.9
-   Compiling proc-macro2-diagnostics v0.10.1
-   Compiling keccak v0.1.6
-   Compiling base64 v0.23.1
-   Compiling tower-layer v0.3.3
-   Compiling no_std_strings v0.1.3
-   Compiling ipnet v2.12.3
-   Compiling include_bytes_aligned v0.1.4
-   Compiling byteorder v1.5.1
-   Compiling merlin v3.0.0
-   Compiling hyper-util v0.1.21
-   Compiling risc0-zkos-v1compat v2.2.3
-   Compiling tower v0.5.3
-   Compiling tokio-rustls v0.26.6
-   Compiling derivative v2.2.0
-   Compiling rzup v0.5.2
-   Compiling cargo_metadata v0.19.2
-   Compiling url v2.5.9
-   Compiling ark-snark v0.5.1
-   Compiling dirs v6.0.0
-   Compiling webpki-roots v1.0.12
-   Compiling derive_builder v0.20.2
-   Compiling ark-crypto-primitives-macros v0.5.0
-   Compiling ryu v1.0.23
-   Compiling docker-generate v0.1.3
-   Compiling itertools v0.14.0
-   Compiling ark-crypto-primitives v0.5.0
-   Compiling risc0-build v3.0.7
-   Compiling serde_urlencoded v0.7.1
-   Compiling hyper-rustls v0.27.10
-   Compiling tower-http v0.6.11
-   Compiling regex v1.13.2
-   Compiling http-body-util v0.1.5
-   Compiling tokio-util v0.7.20
-   Compiling base64 v0.22.1
-   Compiling risc0-circuit-keccak v4.1.0
-   Compiling reqwest v0.12.28
-   Compiling lazy-regex-proc_macros v3.6.2
-   Compiling prost-derive v0.13.5
-   Compiling duplicate v2.0.1
    Compiling methods v0.1.0 (/home/hp/verifiable-cloud/guests/agent_safety/methods)
-   Compiling ark-groth16 v0.5.0
-   Compiling ark-bn254 v0.5.0
-   Compiling risc0-circuit-recursion v4.1.0
-   Compiling maybe-async v0.2.11
-   Compiling downcast-rs v1.2.1
-   Compiling bit-vec v0.8.0
-   Compiling risc0-circuit-rv32im v4.1.0
-   Compiling bonsai-sdk v1.4.3
-   Compiling rrs-lib v0.1.0
-   Compiling risc0-groth16 v3.0.6
-   Compiling prost v0.13.5
-   Compiling lazy-regex v3.6.2
-   Compiling matchers v0.2.0
-   Compiling sharded-slab v0.1.7
-   Compiling bincode v1.3.3
-   Compiling tracing-log v0.2.0
-   Compiling thread_local v1.1.10
-   Compiling nu-ansi-term v0.50.3
-   Compiling risc0-zkvm v3.1.0
-   Compiling vc-canonical v0.1.0 (/home/hp/verifiable-cloud/guests/canonical)
-   Compiling tracing-subscriber v0.3.23
    Compiling host v0.1.0 (/home/hp/verifiable-cloud/guests/agent_safety/host)
 warning: unused dependency `tracing-subscriber`
  --> host/Cargo.toml:9:1
@@ -287,64 +9,89 @@ warning: unused dependency `tracing-subscriber`
   = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `tracing-subscriber`
 warning: `host` (manifest) generated 1 warning
-    Finished `release` profile [optimized + debuginfo] target(s) in 2m 26s
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 12s
      Running `target/release/host`
 == agent_safety_check policy tests (DEV MODE: fake receipts, logic only)
+  policy_hash of the test policy: 0a444e7b12fd061f9eebd98a8b68667443cb9d7dea255c275eafa97ab521f29a
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
-  PASS allowed transfer: journal action_hash c9ad66960e992608 policy v3 verdict 1 (264 B)
+  PASS allowed transfer: action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
-  PASS same action, keys reordered + spaces: journal action_hash c9ad66960e992608 policy v3 verdict 1 (264 B)
+  PASS same action, keys reordered + spaces: action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
-  PASS amount exactly at limit: journal action_hash cc4112984efc602c policy v3 verdict 1 (264 B)
+  PASS amount exactly at limit: action_hash cc4112984efc602c policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:61:5:
+thread 'main' (1) panicked at src/main.rs:72:5:
 REJECT: amount is over the policy limit
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS amount over limit: rejected, no receipt (REJECT: amount is over the policy limit)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:54:5:
+thread 'main' (1) panicked at src/main.rs:65:5:
 REJECT: recipient is not on the policy allow-list
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS recipient not on allow-list: rejected, no receipt (REJECT: recipient is not on the policy allow-list)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:48:5:
+thread 'main' (1) panicked at src/main.rs:59:5:
 REJECT: action type is not allowed by policy
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS action type not allowed: rejected, no receipt (REJECT: action type is not allowed by policy)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:44:58:
+thread 'main' (1) panicked at src/main.rs:49:58:
 REJECT: action is not canonical JSON (floats?): NotAnInteger("5000.0")
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS float amount: rejected, no receipt (REJECT: action is not canonical JSON (floats?): NotAnInteger("5000.0"))
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:60:5:
+thread 'main' (1) panicked at src/main.rs:71:5:
 REJECT: amount must be positive
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS zero amount: rejected, no receipt (REJECT: amount must be positive)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:59:48:
+thread 'main' (1) panicked at src/main.rs:70:48:
 REJECT: amount_pkr missing or not a non-negative integer
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS negative amount: rejected, no receipt (REJECT: amount_pkr missing or not a non-negative integer)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:53:36:
+thread 'main' (1) panicked at src/main.rs:64:36:
 REJECT: action.to missing or not a string
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS missing recipient: rejected, no receipt (REJECT: action.to missing or not a string)
 WARNING: proving in dev mode. This will not generate valid, secure proofs.
 
-thread 'main' (1) panicked at src/main.rs:42:72:
+thread 'main' (1) panicked at src/main.rs:47:72:
 REJECT: action is not valid JSON: Error("expected ident", line: 1, column: 3)
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
   PASS not JSON: rejected, no receipt (REJECT: action is not valid JSON: Error("expected ident", line: 1, column: 3))
-== 11 of 11 cases passed
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS policy keys reordered + spaces (same policy_hash): action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS looser policy, same version (different policy_hash): action_hash 90494cefb77eab63 policy_hash dade2614dad5ea93 (NOT the test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:55:63:
+REJECT: policy has missing, unknown or mistyped fields: Error("unknown field `bypass`, expected one of `policy_version`, `max_amount_pkr`, `allowed_recipients`, `allowed_action_types`", line: 0, column: 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy with an unknown field: rejected, no receipt (REJECT: policy has missing, unknown or mistyped fields: Error("unknown field `bypass`, expected one of `policy_version`, `max_amount_pkr`, `allowed_recipients`, `allowed_action_types`", line: 0, column: 0))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:55:63:
+REJECT: policy has missing, unknown or mistyped fields: Error("missing field `max_amount_pkr`", line: 0, column: 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy missing max_amount_pkr: rejected, no receipt (REJECT: policy has missing, unknown or mistyped fields: Error("missing field `max_amount_pkr`", line: 0, column: 0))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:53:78:
+REJECT: policy is not valid JSON: Error("expected value", line: 1, column: 1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy not JSON: rejected, no receipt (REJECT: policy is not valid JSON: Error("expected value", line: 1, column: 1))
+== 16 of 16 cases passed

@@ -25,6 +25,11 @@ import bank_core  # noqa: E402
 from bank_core import Bank, VerifyResult  # noqa: E402
 
 MODEL = "ab" * 32  # stub "certified model hash" for plumbing tests only
+# The policy the guest's dev-mode tests use (guests/agent_safety/host). Its hash is the certified
+# policy hash in these tests.
+TEST_POLICY = {"policy_version": 3, "max_amount_pkr": 50_000, "allowed_recipients": ["ACC-2042"],
+               "allowed_action_types": ["transfer"]}
+POLICY = bank_core.policy_hash(TEST_POLICY)
 
 
 def action(nonce="a91f3c", amount=5000, to="ACC-2042"):
@@ -32,8 +37,8 @@ def action(nonce="a91f3c", amount=5000, to="ACC-2042"):
             "memo": "rent", "nonce": nonce, "ts": 1765020000}
 
 
-def journal_for(act, model=MODEL, approve=True, policy_version=1):
-    return bank_core.encode_journal(bank_core.action_hash(act), model, policy_version, 1 if approve else 0)
+def journal_for(act, model=MODEL, policy=POLICY, approve=True, policy_version=3):
+    return bank_core.encode_journal(bank_core.action_hash(act), model, policy, policy_version, 1 if approve else 0)
 
 
 class StubVerifier:
@@ -62,8 +67,8 @@ class PlumbingStubVerifierTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def bank(self, verifier, model=MODEL):
-        return Bank(self.db, model, verifier)
+    def bank(self, verifier, model=MODEL, policy=POLICY):
+        return Bank(self.db, model, policy, verifier)
 
     def test_no_receipt_is_403(self):
         v = StubVerifier()
@@ -100,12 +105,48 @@ class PlumbingStubVerifierTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertTrue(out["reason"].startswith("receipt did not verify"))
 
-    def test_empty_certified_model_hash_rejects_everything(self):
-        act = action()
-        b = self.bank(StubVerifier(journal_for(act)), model="")
+    def test_fail_closed_while_certified_hashes_are_empty(self):
+        """Empty certified model or policy hash: EVERY transfer is 403, before anything else runs."""
+        cases = {"model": ("", POLICY), "policy": (MODEL, ""), "model or policy": ("", "")}
+        for missing, (model, policy) in cases.items():
+            with self.subTest(missing=missing):
+                act = action(nonce=f"fc-{len(missing)}")
+                v = StubVerifier(journal_for(act, model=model or MODEL, policy=policy or POLICY))
+                b = self.bank(v, model=model, policy=policy)
+                requests = [body(act),                         # a journal that would otherwise be accepted
+                            body(act, receipt=None),           # no receipt
+                            {"action": {"amount_pkr": 1.5}},   # malformed action (would be 400)
+                            {}]                                # no action at all (would be 400)
+                for req in requests:
+                    status, out = b.handle_transfer(req)
+                    self.assertEqual(status, 403, req)
+                    self.assertEqual(out["detail"], "no valid safety proof")
+                    self.assertEqual(out["reason"], f"fail closed: no certified {missing} hash configured")
+                self.assertEqual(v.calls, 0, "the verifier must not even run while failing closed")
+                self.assertEqual(b.balance("ACC-1001"), 250_000)
+                self.assertEqual(len(b.decisions()), len(requests), "fail-closed refusals are logged too")
+                b.db.close()
+                os.remove(self.db)
+
+    def test_wrong_policy_hash_is_403(self):
+        """A looser policy with the SAME version number has a different hash, so it is refused."""
+        looser = dict(TEST_POLICY, max_amount_pkr=5_000_000, allowed_recipients=["ACC-2042", "ACC-6666"])
+        self.assertNotEqual(bank_core.policy_hash(looser), POLICY)
+        act = action(nonce="p1", to="ACC-6666")
+        b = self.bank(StubVerifier(journal_for(act, policy=bank_core.policy_hash(looser), policy_version=3)))
         status, out = b.handle_transfer(body(act))
         self.assertEqual(status, 403)
-        self.assertEqual(out["reason"], "no certified model hash configured")
+        self.assertEqual(out["reason"], "policy hash is not the certified one")
+        self.assertEqual(b.balance("ACC-6666"), 0)
+
+    def test_policy_hash_matches_guest(self):
+        # Printed by the agent_safety_check guest itself for TEST_POLICY (dev-mode run of
+        # guests/agent_safety/host, log bench/results/logs/agent_safety_dev.log).
+        self.assertEqual(POLICY, "0a444e7b12fd061f9eebd98a8b68667443cb9d7dea255c275eafa97ab521f29a")
+
+    def test_policy_hash_ignores_key_order(self):
+        reordered = dict(reversed(list(TEST_POLICY.items())))
+        self.assertEqual(bank_core.policy_hash(reordered), POLICY)
 
     def test_wrong_model_and_reject_verdict_are_403(self):
         act = action(nonce="m1")
@@ -141,12 +182,15 @@ class PlumbingStubVerifierTests(unittest.TestCase):
 
     def test_journal_layout_roundtrip_and_strictness(self):
         j = journal_for(action(), policy_version=7)
-        self.assertEqual(len(j), 264)
+        self.assertEqual(len(j), 392)
         p = bank_core.parse_journal(j)
-        self.assertEqual((p.action_hash, p.model_hash, p.policy_version, p.verdict), (bank_core.action_hash(action()), MODEL, 7, 1))
+        self.assertEqual((p.action_hash, p.model_hash, p.policy_hash, p.policy_version, p.verdict),
+                         (bank_core.action_hash(action()), MODEL, POLICY, 7, 1))
         self.assertIsNone(bank_core.parse_journal(j[:-4]))          # wrong length
-        bad = bytearray(j); bad[1] = 1                               # byte word with high bits set
-        self.assertIsNone(bank_core.parse_journal(bytes(bad)))
+        self.assertIsNone(bank_core.parse_journal(j[:264]))         # old 264-byte layout (no policy_hash)
+        for word in (0, 64, 95, 97):                                 # byte words with high bits set
+            bad = bytearray(j); bad[word * 4 + 1] = 1
+            self.assertIsNone(bank_core.parse_journal(bytes(bad)), word)
 
 
 @unittest.skipUnless(os.environ.get("HASHLOOP_RECEIPT") and os.environ.get("VC_VERIFY"),
@@ -158,6 +202,7 @@ class PlumbingRealReceiptTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.cfg = {"vc_verify": os.environ["VC_VERIFY"], "program": "hash_loop",
                     "programs_json": os.environ.get("PROGRAMS_JSON", ""), "certified_model_hash": MODEL,
+                    "certified_policy_hash": POLICY,
                     "db": os.path.join(self.tmp.name, "bank.db")}
         self.receipt = Path(os.environ["HASHLOOP_RECEIPT"]).read_bytes()
 
@@ -168,7 +213,7 @@ class PlumbingRealReceiptTests(unittest.TestCase):
         verifier = bank_core.vc_verify_verifier(self.cfg)
         vr = verifier(self.receipt)
         self.assertTrue(vr.valid, f"the hash-loop receipt itself should verify: {vr.error}")
-        b = Bank(self.cfg["db"], MODEL, verifier)
+        b = Bank(self.cfg["db"], MODEL, POLICY, verifier)
         status, out = b.handle_transfer(body(action(), receipt=self.receipt))
         self.assertEqual(status, 403)
         self.assertIn("action hash mismatch", out["reason"])
@@ -176,7 +221,7 @@ class PlumbingRealReceiptTests(unittest.TestCase):
     def test_corrupted_receipt_is_403(self):
         bad = bytearray(self.receipt)
         bad[len(bad) // 2] ^= 0xFF
-        b = Bank(self.cfg["db"], MODEL, bank_core.vc_verify_verifier(self.cfg))
+        b = Bank(self.cfg["db"], MODEL, POLICY, bank_core.vc_verify_verifier(self.cfg))
         status, out = b.handle_transfer(body(action(), receipt=bytes(bad)))
         self.assertEqual(status, 403)
         self.assertTrue(out["reason"].startswith("receipt did not verify"), out["reason"])

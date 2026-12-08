@@ -53,8 +53,8 @@ If it at least contains a `task_id`, an `error` result is reported for it.
 | `join` | `left_key`, `right_key` (succinct receipts, **left = earlier segments**) | `output_key`: joined succinct receipt | none |
 | `finalize` | `input_key` = root (fully joined) receipt, `jobs/<job_id>/journal.bin` | `output_key`: full `Receipt`, **verified against the program's image ID** before saving | none |
 
-- `segment_po2` (optional, execute only): chunk size as a power of two, **default 20**. On the 7.6 GB
-  laptop a real prove at 20 runs out of memory; 19 peaks at about 4.7 GB.
+- `segment_po2` (optional, execute only): chunk size as a power of two, **default 19** (contracts
+  addition 6). A real prove at 19 peaks at about 4.7 GB; at 20 it ran out of memory on the 7.6 GB laptop.
 - Joins must be over **consecutive** ranges, left before right: (0+1), (2+3), then (0-1 + 2-3).
   An odd one out is carried up a level unchanged. Key naming used by the e2e test: leaves
   `jobs/J/rcpt/<i>.bin`, joined ranges `jobs/J/rcpt/<a>-<b>.bin`.
@@ -101,7 +101,9 @@ the journal are not encrypted: they are proofs and public output. Tool: `vc-cryp
 ## Other tools
 
 - `vc-verify <receipt> --program <name> [--programs file] [--json]`: prints `VALID`/`INVALID` and
-  the decoded output (hash_loop and agent_safety_check are known; others show journal hex). Exit
+  the decoded output (hash_loop and agent_safety_check are known; others show journal hex). The
+  safety journal is decoded as action_hash, model_hash, policy_hash, policy_version, verdict
+  (contracts addition 8). Exit
   0 = valid, 1 = invalid, 2 = usage error. `--json` gives one JSON line (used by DemoBank).
 - `vc-imageid <elf>`: image ID of a guest ELF.
 - `split_prove_merge <elf> <loops> [po2]`: the single-machine split, prove, lift, join, verify

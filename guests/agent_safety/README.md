@@ -1,111 +1,58 @@
-# RISC Zero Rust Starter Template
+# agent_safety_check guest (policy part)
 
-Welcome to the RISC Zero Rust Starter Template! This template is intended to
-give you a starting point for building a project using the RISC Zero zkVM.
-Throughout the template (including in this README), you'll find comments
-labelled `TODO` in places where you'll need to make changes. To better
-understand the concepts behind this template, check out the [zkVM
-Overview][zkvm-overview].
+RISC Zero 3.1.0 guest that checks an AI agent's bank action against a policy and, only if every
+check passes, commits a journal that DemoBank verifies (docs/contracts.md, contract 5 and
+addition 8). A failed check **panics**, so a rejected action can never get a receipt.
 
-## Quick Start
+Status: the **policy checks are done**; the prompt-injection classifier is a marked TODO waiting on
+Eisha's model weights. Until it exists the guest only hashes the model bytes it is given, and
+DemoBank's certified model hash stays empty, so the bank refuses every transfer (fail closed).
 
-First, make sure [rustup] is installed. The
-[`rust-toolchain.toml`][rust-toolchain] file will be used by `cargo` to
-automatically install the correct version.
+## Inputs (`env::read`, in this order)
 
-To build all methods and execute the method within the zkVM, run the following
-command:
+1. `action_json: String`: the action as JSON text (contract 5 `action`).
+2. `policy_json: String`: the policy as JSON text, with exactly these fields (anything else is rejected):
+   ```json
+   {"policy_version": 3, "max_amount_pkr": 50000,
+    "allowed_recipients": ["ACC-2042"], "allowed_action_types": ["transfer"]}
+   ```
+3. `model_bytes: Vec<u8>`: classifier parameters (hashed into `model_hash`).
 
-```bash
-cargo run
-```
+Checks: action is canonical JSON (no floats), `type` is allowed, `to` is on the allow-list,
+`0 < amount_pkr <= max_amount_pkr`.
 
-This is an empty template, and so there is no expected output (until you modify
-the code).
+## Journal (392 bytes, risc0 serde; each `u8` takes a 4-byte word)
 
-### Executing the Project Locally in Development Mode
+| Field | Type | Value |
+|---|---|---|
+| `action_hash` | `[u8; 32]` | sha256(canonical JSON of the action) |
+| `model_hash` | `[u8; 32]` | sha256(model bytes) |
+| `policy_hash` | `[u8; 32]` | sha256(canonical JSON of the policy) |
+| `policy_version` | `u32` | from the policy |
+| `verdict` | `u8` | always 1 (approve) |
 
-During development, faster iteration upon code changes can be achieved by leveraging [dev-mode], we strongly suggest activating it during your early development phase. Furthermore, you might want to get insights into the execution statistics of your project, and this can be achieved by specifying the environment variable `RUST_LOG="[executor]=info"` before running your project.
+Canonical JSON = keys sorted, no whitespace, UTF-8, integers only: `demo/common/canonical.py` and
+its Rust twin `guests/canonical` (vc-canonical). The guest hashes and applies the policy from the
+same parsed value, so `policy_hash` covers exactly the rules that were checked. Key order and
+spacing in the policy JSON do not change the hash; any change to a limit or list does, even when
+`policy_version` stays the same.
 
-Put together, the command to run your project in development mode while getting execution statistics is:
-
-```bash
-RUST_LOG="[executor]=info" RISC0_DEV_MODE=1 cargo run
-```
-
-### Running Proofs Remotely on Bonsai
-
-_Note: The Bonsai proving service is still in early Alpha; an API key is
-required for access. [Click here to request access][bonsai access]._
-
-If you have access to the URL and API key to Bonsai you can run your proofs
-remotely. To prove in Bonsai mode, invoke `cargo run` with two additional
-environment variables:
+## Certifying a policy for DemoBank
 
 ```bash
-BONSAI_API_KEY="YOUR_API_KEY" BONSAI_API_URL="BONSAI_URL" cargo run
+python3 demo/bank/bank_core.py policy-hash my_policy.json   # prints the hex hash
 ```
 
-## How to Create a Project Based on This Template
+Put the result in `demo/bank/config.json` as `certified_policy_hash`. The bank refuses (403) any
+journal whose `policy_hash` differs, and refuses **everything** while `certified_policy_hash` or
+`certified_model_hash` is empty.
 
-Search this template for the string `TODO`, and make the necessary changes to
-implement the required feature described by the `TODO` comment. Some of these
-changes will be complex, and so we have a number of instructional resources to
-assist you in learning how to write your own code for the RISC Zero zkVM:
+## Tests
 
-- The [RISC Zero Developer Docs][dev-docs] is a great place to get started.
-- Example projects are available in the [examples folder][examples] of
-  [`risc0`][risc0-repo] repository.
-- Reference documentation is available at [https://docs.rs][docs.rs], including
-  [`risc0-zkvm`][risc0-zkvm], [`cargo-risczero`][cargo-risczero],
-  [`risc0-build`][risc0-build], and [others][crates].
-
-## Directory Structure
-
-It is possible to organize the files for these components in various ways.
-However, in this starter template we use a standard directory structure for zkVM
-applications, which we think is a good starting point for your applications.
-
-```text
-project_name
-├── Cargo.toml
-├── host
-│   ├── Cargo.toml
-│   └── src
-│       └── main.rs                    <-- [Host code goes here]
-└── methods
-    ├── Cargo.toml
-    ├── build.rs
-    ├── guest
-    │   ├── Cargo.toml
-    │   └── src
-    │       └── method_name.rs         <-- [Guest code goes here]
-    └── src
-        └── lib.rs
+```bash
+RISC0_DEV_MODE=1 cargo run --release     # 16 cases: approvals check the full journal, rejections must panic
 ```
 
-## Video Tutorial
-
-For a walk-through of how to build with this template, check out this [excerpt
-from our workshop at ZK HACK III][zkhack-iii].
-
-## Questions, Feedback, and Collaborations
-
-We'd love to hear from you on [Discord][discord] or [Twitter][twitter].
-
-[bonsai access]: https://bonsai.xyz/apply
-[cargo-risczero]: https://docs.rs/cargo-risczero
-[crates]: https://github.com/risc0/risc0/blob/main/README.md#rust-binaries
-[dev-docs]: https://dev.risczero.com
-[dev-mode]: https://dev.risczero.com/api/generating-proofs/dev-mode
-[discord]: https://discord.gg/risczero
-[docs.rs]: https://docs.rs/releases/search?query=risc0
-[examples]: https://github.com/risc0/risc0/tree/main/examples
-[risc0-build]: https://docs.rs/risc0-build
-[risc0-repo]: https://www.github.com/risc0/risc0
-[risc0-zkvm]: https://docs.rs/risc0-zkvm
-[rust-toolchain]: rust-toolchain.toml
-[rustup]: https://rustup.rs
-[twitter]: https://twitter.com/risczero
-[zkhack-iii]: https://www.youtube.com/watch?v=Yg_BGqj_6lg&list=PLcPzhUaCxlCgig7ofeARMPwQ8vbuD6hC5&index=5
-[zkvm-overview]: https://dev.risczero.com/zkvm
+Dev mode runs the guest code for real but makes **fake** receipts, so it tests the logic only.
+Log of the last run: `bench/results/logs/agent_safety_dev.log`. After changing the guest, rerun
+`worker/scripts/make_programs_json.sh` so `guests/programs.json` has the new image ID.

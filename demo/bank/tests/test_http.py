@@ -17,7 +17,7 @@ except ImportError:
     HAVE_FASTAPI = False
 
 import bank_core  # noqa: E402
-from test_bank_core import MODEL, StubVerifier, action, body, journal_for  # noqa: E402
+from test_bank_core import MODEL, POLICY, StubVerifier, action, body, journal_for  # noqa: E402
 
 
 @unittest.skipUnless(HAVE_FASTAPI, "fastapi/httpx not installed (use demo/.venv)")
@@ -29,8 +29,27 @@ class HttpPlumbing(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def client(self, verifier):
-        return TestClient(app_module.create_app(bank_core.Bank(self.db, MODEL, verifier)))
+    def client(self, verifier, model=MODEL, policy=POLICY):
+        return TestClient(app_module.create_app(bank_core.Bank(self.db, model, policy, verifier)))
+
+    def test_fail_closed_403_while_not_certified(self):
+        """Shipped config.json has both certified hashes empty: every transfer must be 403."""
+        act = action(nonce="http-fc")
+        v = StubVerifier(journal_for(act))
+        c = self.client(v, model="", policy="")
+        for kw in ({"json": body(act)}, {"json": body(act, receipt=None)},
+                   {"content": b"not json", "headers": {"content-type": "application/json"}}):
+            r = c.post("/transfer", **kw)
+            self.assertEqual(r.status_code, 403, kw)
+            self.assertEqual(r.json()["detail"], "no valid safety proof")
+        self.assertEqual(v.calls, 0)
+        bal = {a["id"]: a["balance_pkr"] for a in c.get("/accounts").json()}
+        self.assertEqual(bal["ACC-1001"], 250_000)
+
+    def test_shipped_config_is_fail_closed(self):
+        cfg = bank_core.load_config(Path(bank_core.HERE) / "config.json")
+        self.assertEqual(cfg["certified_model_hash"], "")
+        self.assertEqual(cfg["certified_policy_hash"], "")
 
     def test_no_receipt_403(self):
         r = self.client(StubVerifier()).post("/transfer", json=body(action(), receipt=None))

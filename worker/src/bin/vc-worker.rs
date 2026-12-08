@@ -10,7 +10,7 @@
 //!
 //! Contract additions 5-7 (docs/contracts.md) and worker conventions:
 //! - execute: input blob = raw guest input bytes; encrypted (nonce || AES-256-GCM) whenever
-//!   enc_key_b64 is present. Chunk size = optional task field `segment_po2`, default 20.
+//!   enc_key_b64 is present. Chunk size = optional task field `segment_po2`, default 19.
 //!   Segments go to jobs/<job_id>/seg/<i>.bin (encrypted when a key is present), the journal
 //!   to jobs/<job_id>/journal.bin (plaintext: it is the public output).
 //! - a non-public pool refuses execute/prove tasks without enc_key_b64.
@@ -40,7 +40,7 @@ struct Task {
     right_key: Option<String>,
     output_key: Option<String>,
     enc_key_b64: Option<String>,
-    /// Contract addition 6: optional on execute, default 20.
+    /// Contract addition 6: optional on execute, default 19.
     segment_po2: Option<u32>,
 }
 
@@ -69,7 +69,7 @@ struct Heartbeat {
 }
 
 /// Contract addition 6: execute uses this when the task has no segment_po2.
-const DEFAULT_SEGMENT_PO2: u32 = 20;
+const DEFAULT_SEGMENT_PO2: u32 = 19;
 
 struct Outcome {
     output_key: Option<String>,

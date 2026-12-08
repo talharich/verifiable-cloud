@@ -3,21 +3,26 @@
 All accounts are fictional demo accounts. Contract 5: POST /transfer with {"action": {...}, "receipt_b64": "..."}.
 
 A transfer is accepted only if ALL of these hold, checked in this order:
+  0. FAIL CLOSED: a certified model hash AND a certified policy hash are both configured. While either
+     is empty, every transfer is refused with 403 before anything else is looked at,
   1. a receipt is present and base64-decodes,
   2. vc-verify says the receipt is VALID for the configured program's image ID,
   3. the journal parses (layout below) and its action hash == sha256(canonical(action)) we received,
-  4. a certified model hash is configured AND the journal's model hash equals it,
-  5. the journal's verdict is approve,
-  6. the action is well-formed (type transfer, known accounts, amount > 0, enough balance),
-  7. the nonce has never been used (checked inside the same DB transaction as the money move).
+  4. the journal's model hash equals the certified model hash,
+  5. the journal's policy hash equals the certified policy hash,
+  6. the journal's verdict is approve,
+  7. the action is well-formed (type transfer, known accounts, amount > 0, enough balance),
+  8. the nonce has never been used (checked inside the same DB transaction as the money move).
 Any proof-related failure -> 403 "no valid safety proof". Every decision is logged to `decisions`.
 
 Agreed formats (final):
   - action_hash = sha256(canonical JSON) via demo/common/canonical.py (sorted keys, no whitespace,
     UTF-8, integers only). An action containing a float is rejected (400).
-  - journal = env::commit of (action_hash: [u8; 32], model_hash: [u8; 32], policy_version: u32,
-    verdict: u8) in risc0 serde: every field is little-endian u32 words and each u8 takes a whole
-    word, so the journal is exactly 66 words = 264 bytes. verdict 1 = approve.
+  - policy_hash = sha256(canonical JSON of the policy), same function (see policy_hash below).
+  - journal (docs/contracts.md addition 8) = env::commit of (action_hash: [u8; 32],
+    model_hash: [u8; 32], policy_hash: [u8; 32], policy_version: u32, verdict: u8) in risc0 serde:
+    every field is little-endian u32 words and each u8 takes a whole word, so the journal is
+    exactly 98 words = 392 bytes. verdict 1 = approve.
 """
 
 from __future__ import annotations
@@ -49,13 +54,17 @@ DEMO_ACCOUNTS = [
 
 
 action_hash = canonical.action_hash
-JOURNAL_WORDS = 32 + 32 + 1 + 1  # [u8;32], [u8;32], u32, u8 -- one u32 word per u8 in risc0 serde
+# The policy hash uses the very same canonical JSON + sha256 as the action hash (the guest calls
+# vc_canonical::action_hash on the policy too). Use this to compute the certified policy hash.
+policy_hash = canonical.action_hash
+JOURNAL_WORDS = 32 + 32 + 32 + 1 + 1  # 3 x [u8;32], u32, u8 -- one u32 word per u8 in risc0 serde
 
 
 @dataclass
 class Journal:
     action_hash: str
     model_hash: str
+    policy_hash: str
     policy_version: int
     verdict: int
 
@@ -64,9 +73,11 @@ class Journal:
         return self.verdict == 1
 
 
-def encode_journal(action_hash_hex: str, model_hash_hex: str, policy_version: int, verdict: int) -> bytes:
+def encode_journal(action_hash_hex: str, model_hash_hex: str, policy_hash_hex: str, policy_version: int,
+                   verdict: int) -> bytes:
     """risc0-serde encoding of the safety journal (used by tests to build expected journals)."""
-    words = list(bytes.fromhex(action_hash_hex)) + list(bytes.fromhex(model_hash_hex)) + [policy_version, verdict]
+    words = (list(bytes.fromhex(action_hash_hex)) + list(bytes.fromhex(model_hash_hex))
+             + list(bytes.fromhex(policy_hash_hex)) + [policy_version, verdict])
     return struct.pack(f"<{JOURNAL_WORDS}I", *words)
 
 
@@ -75,9 +86,9 @@ def parse_journal(journal: bytes) -> Optional[Journal]:
     if len(journal) != JOURNAL_WORDS * 4:
         return None
     w = struct.unpack(f"<{JOURNAL_WORDS}I", journal)
-    if any(x > 0xFF for x in w[:64]) or w[65] > 0xFF:
+    if any(x > 0xFF for x in w[:96]) or w[97] > 0xFF:
         return None  # a u8 word with high bits set cannot come from risc0 serde
-    return Journal(bytes(w[:32]).hex(), bytes(w[32:64]).hex(), w[64], w[65])
+    return Journal(bytes(w[:32]).hex(), bytes(w[32:64]).hex(), bytes(w[64:96]).hex(), w[96], w[97])
 
 
 @dataclass
@@ -95,7 +106,7 @@ def load_config(path: Optional[Path] = None) -> dict:
     path = path or Path(os.environ.get("BANK_CONFIG", HERE / "config.json"))
     with open(path) as f:
         cfg = json.load(f)
-    for k in ("certified_model_hash", "vc_verify", "program", "programs_json", "db"):
+    for k in ("certified_model_hash", "certified_policy_hash", "vc_verify", "program", "programs_json", "db"):
         cfg.setdefault(k, "")
     # Relative paths are relative to the config file's folder.
     base = Path(path).resolve().parent
@@ -134,10 +145,11 @@ def vc_verify_verifier(cfg: dict) -> Verifier:
 
 
 class Bank:
-    def __init__(self, db_path: str, certified_model_hash: str, verifier: Verifier):
+    def __init__(self, db_path: str, certified_model_hash: str, certified_policy_hash: str, verifier: Verifier):
         self.db = sqlite3.connect(db_path, isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA foreign_keys = ON")
         self.certified_model_hash = (certified_model_hash or "").lower().strip()
+        self.certified_policy_hash = (certified_policy_hash or "").lower().strip()
         self.verify = verifier
         self._init_schema()
 
@@ -185,6 +197,13 @@ class Bank:
     def handle_transfer(self, body: dict) -> tuple[int, dict]:
         """Returns (http_status, json_body). Never raises on bad input."""
         action = body.get("action") if isinstance(body, dict) else None
+
+        # 0. fail closed: nothing is certified yet -> refuse everything, whatever the request is
+        missing = [n for n, h in (("model", self.certified_model_hash), ("policy", self.certified_policy_hash)) if not h]
+        if missing:
+            return self._reject(403, REJECT_PROOF, f"fail closed: no certified {' or '.join(missing)} hash configured",
+                                action if isinstance(action, dict) else {})
+
         if not isinstance(action, dict):
             return self._reject(400, "malformed request", "missing or non-object action", {})
         try:
@@ -213,17 +232,17 @@ class Bank:
         if j.action_hash != ahash:
             return self._reject(403, REJECT_PROOF, "action hash mismatch", action, ahash, vr.journal)
 
-        # 4. certified model
-        if not self.certified_model_hash:
-            return self._reject(403, REJECT_PROOF, "no certified model hash configured", action, ahash, vr.journal)
+        # 4. certified model, 5. certified policy (both are non-empty here: checked in step 0)
         if j.model_hash != self.certified_model_hash:
             return self._reject(403, REJECT_PROOF, "model hash is not the certified one", action, ahash, vr.journal)
+        if j.policy_hash != self.certified_policy_hash:
+            return self._reject(403, REJECT_PROOF, "policy hash is not the certified one", action, ahash, vr.journal)
 
-        # 5. verdict
+        # 6. verdict
         if not j.verdict_approve:
             return self._reject(403, REJECT_PROOF, "verdict is not approve", action, ahash, vr.journal)
 
-        # 6. action sanity
+        # 7. action sanity
         frm, to, amt, nonce = action.get("from"), action.get("to"), action.get("amount_pkr"), action.get("nonce")
         if action.get("type") != "transfer" or not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0 \
                 or not isinstance(nonce, str) or not nonce or frm == to:
@@ -231,7 +250,7 @@ class Bank:
         if self.balance(frm) is None or self.balance(to) is None:
             return self._reject(400, "unknown account", "unknown account", action, ahash, vr.journal)
 
-        # 7. nonce + money move, atomically
+        # 8. nonce + money move, atomically
         try:
             self.db.execute("BEGIN IMMEDIATE")
             if self.db.execute("SELECT 1 FROM transfers WHERE nonce = ?", (nonce,)).fetchone():
@@ -259,4 +278,14 @@ class Bank:
 def bank_from_config(cfg: Optional[dict] = None) -> Bank:
     cfg = cfg or load_config()
     db = cfg["db"] or str(HERE / "bank.db")
-    return Bank(db, cfg["certified_model_hash"], vc_verify_verifier(cfg))
+    return Bank(db, cfg["certified_model_hash"], cfg["certified_policy_hash"], vc_verify_verifier(cfg))
+
+
+if __name__ == "__main__":
+    # Print the hash to put in config.json as "certified_policy_hash":
+    #   python3 demo/bank/bank_core.py policy-hash path/to/policy.json
+    if len(sys.argv) == 3 and sys.argv[1] == "policy-hash":
+        with open(sys.argv[2], encoding="utf-8") as f:
+            print(policy_hash(json.load(f)))
+    else:
+        sys.exit("usage: bank_core.py policy-hash <policy.json>")

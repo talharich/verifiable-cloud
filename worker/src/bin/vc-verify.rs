@@ -16,10 +16,11 @@ fn decode(program: &str, journal: &risc0_zkvm::Journal) -> serde_json::Value {
             Ok((loops, h)) => serde_json::json!({"loops": loops, "hash": hex::encode(h)}),
             Err(e) => serde_json::json!({"decode_error": e.to_string()}),
         },
-        // Agreed safety journal: (action_hash [u8;32], model_hash [u8;32], policy_version u32, verdict u8)
-        "agent_safety_check" => match journal.decode::<([u8; 32], [u8; 32], u32, u8)>() {
-            Ok((a, m, pv, v)) => serde_json::json!({"action_hash": hex::encode(a), "model_hash": hex::encode(m),
-                "policy_version": pv, "verdict": v, "approve": v == 1}),
+        // Safety journal (contracts addition 8): (action_hash [u8;32], model_hash [u8;32],
+        // policy_hash [u8;32], policy_version u32, verdict u8)
+        "agent_safety_check" => match journal.decode::<([u8; 32], [u8; 32], [u8; 32], u32, u8)>() {
+            Ok((a, m, p, pv, v)) => serde_json::json!({"action_hash": hex::encode(a), "model_hash": hex::encode(m),
+                "policy_hash": hex::encode(p), "policy_version": pv, "verdict": v, "approve": v == 1}),
             Err(e) => serde_json::json!({"decode_error": e.to_string()}),
         },
         _ => serde_json::Value::Null,
