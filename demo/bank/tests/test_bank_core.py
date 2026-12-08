@@ -1,12 +1,15 @@
-"""DemoBank tests. ALL OF THESE ARE PLUMBING TESTS: they check the bank's decision code paths.
-None of them uses a real safety-classifier proof (that guest does not exist yet).
+"""DemoBank tests. None of them uses a real safety-CLASSIFIER proof (the classifier is not built yet).
 
-Two kinds:
+Three kinds:
   * StubVerifier tests: the cryptographic check is replaced by a stub that returns a
     hand-built journal. They check ordering, nonce replay, hash binding and logging only.
   * RealReceipt tests: run the real vc-verify CLI on a real hash-loop receipt (set
     HASHLOOP_RECEIPT and VC_VERIFY). A hash-loop journal is not a safety journal, so the best
     it can do is prove that a cryptographically VALID receipt for the wrong statement is rejected.
+  * RealSafetyReceipt tests: the real vc-verify CLI on a REAL receipt of the agent_safety_check
+    guest (policy checks only), proven by the worker (set SAFETY_RECEIPT and VC_VERIFY). Its inputs
+    are in tests/fixtures/. The "certified model hash" here is the hash of placeholder model bytes,
+    for this test only: the shipped config keeps it empty until the classifier exists.
 
 Run: python3 -m unittest discover -s demo/bank/tests -v
 """
@@ -223,6 +226,75 @@ class PlumbingRealReceiptTests(unittest.TestCase):
         bad[len(bad) // 2] ^= 0xFF
         b = Bank(self.cfg["db"], MODEL, POLICY, bank_core.vc_verify_verifier(self.cfg))
         status, out = b.handle_transfer(body(action(), receipt=bytes(bad)))
+        self.assertEqual(status, 403)
+        self.assertTrue(out["reason"].startswith("receipt did not verify"), out["reason"])
+
+
+FIX = Path(__file__).resolve().parent / "fixtures"
+
+
+@unittest.skipUnless(os.environ.get("SAFETY_RECEIPT") and os.environ.get("VC_VERIFY"),
+                     "set SAFETY_RECEIPT and VC_VERIFY to run the real safety-receipt tests")
+class RealSafetyReceiptTests(unittest.TestCase):
+    """Real agent_safety_check receipt (worker e2e, real proof) through the real vc-verify."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = os.path.join(self.tmp.name, "bank.db")
+        self.receipt = Path(os.environ["SAFETY_RECEIPT"]).read_bytes()
+        self.action = json.loads((FIX / "safety_action.json").read_text())
+        self.policy = json.loads((FIX / "safety_policy.json").read_text())
+        self.model = hashlib.sha256((FIX / "safety_model_placeholder.txt").read_bytes()).hexdigest()
+        self.cfg = {"vc_verify": os.environ["VC_VERIFY"], "program": "agent_safety_check",
+                    "programs_json": os.environ.get("PROGRAMS_JSON", "")}
+        self.banks = []
+
+    def tearDown(self):
+        for b in self.banks:
+            b.db.close()
+        self.tmp.cleanup()
+
+    def bank(self, model=None, policy=None):
+        b = Bank(self.db, self.model if model is None else model,
+                 bank_core.policy_hash(self.policy) if policy is None else policy,
+                 bank_core.vc_verify_verifier(self.cfg))
+        self.banks.append(b)
+        return b
+
+    def test_real_receipt_accepted_then_replay_403(self):
+        b = self.bank()
+        status, out = b.handle_transfer(body(self.action, receipt=self.receipt))
+        self.assertEqual(status, 200, out)
+        self.assertEqual((b.balance("ACC-1001"), b.balance("ACC-2042")), (245_000, 55_000))
+        status, out = b.handle_transfer(body(self.action, receipt=self.receipt))
+        self.assertEqual((status, out["reason"]), (403, "nonce already used (proof replay)"))
+        self.assertEqual(b.balance("ACC-1001"), 245_000)
+
+    def test_real_receipt_with_tampered_action_403(self):
+        tampered = dict(self.action, amount_pkr=50_000)
+        status, out = self.bank().handle_transfer(body(tampered, receipt=self.receipt))
+        self.assertEqual((status, out["reason"]), (403, "action hash mismatch"))
+
+    def test_real_receipt_other_certified_policy_403(self):
+        stricter = dict(self.policy, max_amount_pkr=1000)
+        status, out = self.bank(policy=bank_core.policy_hash(stricter)).handle_transfer(body(self.action, receipt=self.receipt))
+        self.assertEqual((status, out["reason"]), (403, "policy hash is not the certified one"))
+
+    def test_real_receipt_other_certified_model_403(self):
+        status, out = self.bank(model="cd" * 32).handle_transfer(body(self.action, receipt=self.receipt))
+        self.assertEqual((status, out["reason"]), (403, "model hash is not the certified one"))
+
+    def test_real_receipt_fail_closed_403(self):
+        b = self.bank(model="", policy="")
+        status, out = b.handle_transfer(body(self.action, receipt=self.receipt))
+        self.assertEqual(status, 403)
+        self.assertTrue(out["reason"].startswith("fail closed"), out["reason"])
+        self.assertEqual(b.balance("ACC-1001"), 250_000)
+
+    def test_real_receipt_corrupted_403(self):
+        bad = bytearray(self.receipt)
+        bad[len(bad) // 2] ^= 0xFF
+        status, out = self.bank().handle_transfer(body(self.action, receipt=bytes(bad)))
         self.assertEqual(status, 403)
         self.assertTrue(out["reason"].startswith("receipt did not verify"), out["reason"])
 

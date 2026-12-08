@@ -56,3 +56,14 @@ RISC0_DEV_MODE=1 cargo run --release     # 16 cases: approvals check the full jo
 Dev mode runs the guest code for real but makes **fake** receipts, so it tests the logic only.
 Log of the last run: `bench/results/logs/agent_safety_dev.log`. After changing the guest, rerun
 `worker/scripts/make_programs_json.sh` so `guests/programs.json` has the new image ID.
+
+**Real proof through the worker** (2026-12-09, laptop, one worker): the inputs in
+`demo/bank/tests/fixtures/` (an allowed transfer, the test policy, placeholder model bytes) ran as
+1 segment, 262,144 cycles. Prove + lift took 130.03 s, the job's wall time was 132.5 s, and the final
+succinct receipt is 223,642 B. vc-verify says VALID and decodes the expected hashes. DemoBank accepts
+it once with matching certified hashes and refuses it in every other case (`RealSafetyReceiptTests`).
+Log: `bench/results/logs/e2e_real_agent_safety.log`. To make the guest's input file for the worker:
+
+```bash
+target/release/host write-input action.json policy.json model.bin input.dat   # risc0 serde words, as env::write sends them
+```

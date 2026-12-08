@@ -114,7 +114,13 @@ the journal are not encrypted: they are proofs and public output. Tool: `vc-cryp
 ```bash
 cargo test --release                       # blob store + AES-GCM unit tests
 tests/e2e.sh dev 400 19 private           # full job through Redis + mock control plane, dev mode
+tests/e2e.sh dev 400 default private      # same, segment_po2 left out: expect 4 segments (default 19)
 nohup tests/e2e.sh real 400 19 private > ../bench/results/logs/e2e_real.log 2>&1 &   # real proofs
+
+# Another program: give its raw input and a string the decoded output must contain.
+../guests/agent_safety/target/release/host write-input ../demo/bank/tests/fixtures/safety_{action,policy}.json \
+    ../demo/bank/tests/fixtures/safety_model_placeholder.txt /tmp/safety_in.dat
+PROGRAM=agent_safety_check INPUT_FILE=/tmp/safety_in.dat EXPECT='"approve":true' tests/e2e.sh real 0 default private
 ```
 
 `tests/mock_control.py` is the mock control plane. It logs every `POST /tasks/{id}/done` to a JSONL

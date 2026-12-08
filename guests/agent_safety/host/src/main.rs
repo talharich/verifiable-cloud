@@ -29,7 +29,26 @@ fn run(action_json: &str, policy_json: &str, model: &[u8]) -> anyhow::Result<ris
     Ok(info.receipt)
 }
 
+/// `host write-input <action.json> <policy.json> <model file> <out>`: writes the guest input exactly
+/// as ExecutorEnvBuilder::write would send it (risc0 serde words, little-endian), so the worker can
+/// run this guest from an input blob (it passes input blobs with write_slice).
+fn write_input(args: &[String]) -> anyhow::Result<()> {
+    let [action, policy, model, out] = args else { anyhow::bail!("usage: host write-input <action.json> <policy.json> <model file> <out>") };
+    let mut words = risc0_zkvm::serde::to_vec(&std::fs::read_to_string(action)?)?;
+    words.extend(risc0_zkvm::serde::to_vec(&std::fs::read_to_string(policy)?)?);
+    words.extend(risc0_zkvm::serde::to_vec(&std::fs::read(model)?)?);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    std::fs::write(out, &bytes)?;
+    println!("wrote {} bytes of guest input to {out}", bytes.len());
+    Ok(())
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("write-input") {
+        if let Err(e) = write_input(&args[1..]) { eprintln!("{e:#}"); std::process::exit(2); }
+        return;
+    }
     let dev = std::env::var("RISC0_DEV_MODE").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
     println!("== agent_safety_check policy tests ({})", if dev { "DEV MODE: fake receipts, logic only" } else { "REAL" });
 
