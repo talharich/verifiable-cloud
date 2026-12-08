@@ -1,6 +1,18 @@
 # Morning report: Part 1 overnight (branch `part1-overnight`, not pushed)
 
-_Last updated: 2026-12-08 04:27 PKT. Everything in the queue is finished; nothing is running._
+_Last updated: 2026-12-09 (morning fixes, section 0). Overnight part last updated 2026-12-08 04:27 PKT. Nothing is running._
+
+## 0. Morning fixes (2026-12-09)
+
+| Fix | What changed | Checked by |
+|---|---|---|
+| Merge overhead | The overnight figure was wrong. Correct: 523.70 s merged vs 463.64 s unmerged for the same job = **about 13% more** (section 2, Task 2). | arithmetic on the two measured totals |
+| Default `segment_po2` = **19** | Worker (`DEFAULT_SEGMENT_PO2`), `docs/contracts.md` addition 6, `worker/README.md`. Reason: a real prove at 20 did not fit in 7.6 GB; 19 peaks at about 4.7 GB. | worker rebuilt; `cargo test --release` passes; e2e (dev) passes. The e2e sends `segment_po2` explicitly, so the default-when-missing path itself was not run |
+| `policy_hash` in the safety journal | Journal is now (action_hash, model_hash, **policy_hash**, policy_version, verdict) = 392 bytes. policy_hash = sha256 of the canonical-JSON policy (same code as the action hash). The guest now reads the policy as JSON text, rejects unknown/missing fields, and hashes and applies the same parsed value. DemoBank checks it against `certified_policy_hash` in its config; `python3 demo/bank/bank_core.py policy-hash <file>` prints the value to certify. vc-verify decodes the new layout. New `docs/contracts.md` addition 8. New image ID `9343addf…` in programs.json (hash_loop's unchanged). | guest: **16 of 16 dev-mode cases pass** (dev mode = fake receipts, guest logic only), including: key order does not change policy_hash; a looser policy with the same version gives a different policy_hash; unknown field, missing field, non-JSON policy are rejected. Guest's policy_hash for the test policy (`0a444e7b…`) equals Python's, pinned in a bank test. Log `bench/results/logs/agent_safety_dev.log`. Not proven for real yet; vc-verify's new decoder has not been run on a safety receipt yet (none exists) |
+| DemoBank fails closed | While `certified_model_hash` **or** `certified_policy_hash` is empty, every transfer is refused with 403 as the very first check (before the receipt is even verified, malformed requests included). Shipped `config.json` has both empty. | **21 of 21 bank tests pass** in `demo/.venv` (2 real-receipt tests included), new: fail-closed for empty model / empty policy / both (4 request kinds each, verifier never called, no money moves), HTTP fail-closed, shipped config is fail-closed, wrong policy hash 403, policy hash pinned to guest's |
+| Commit hashes in this report | The hashes cited overnight no longer existed (history was rewritten); replaced with the real ones by matching commit subjects. | `git cat-file -t <hash>` |
+
+Rerun this morning: real Task 2 receipt still `VALID` with the rebuilt vc-verify; canonical JSON cross test OK; worker e2e dev PASS (rows `mode=dev` appended to `bench/results/e2e_tasks.csv`). No real proving was rerun, so every real number below is unchanged from the overnight runs.
 
 Machine: WSL2 Ubuntu on Windows laptop, 12 CPU threads, 7.6 GB RAM for WSL (+2 GB swap), no GPU.
 Chrome was open on Windows during Day 1 runs 1 to 3 and the start of run 4; you closed it at about
@@ -11,18 +23,18 @@ Rule kept all night: never two heavy jobs (real proving or a big cargo build) at
 
 | Task | Status | What works |
 |---|---|---|
-| 1. Day 1 finish | **done** | All 4 real runs at po2 19 succeeded (2, 8, 16, 32 chunks). Table in section 2. Commit `b974191` |
-| 2. split, prove, merge | **done, works on real proofs** | 4 chunks proven separately, lifted, joined as a tree, verified. Final proof 218.1 KB vs 1047.7 KB unmerged. Section 2. Commit `a9f85d2` |
-| 3. vc-worker | **done, real e2e passes** | `worker/tests/e2e.sh`: one hash-loop job through Redis (execute, 4 proves, join tree, finalize) against the mock control plane, with **real proofs**: final succinct receipt VALID, encrypted input + segments at rest, heartbeat, SIGTERM exit 0 + heartbeat removed. Failure paths checked in dev mode: wrong key, missing key, unknown kind, unknown program, path escape → each reports status "error". Commit `9025a00` |
-| 4. vc-verify + programs.json | **done** | Real receipt → VALID (exit 0); one flipped byte → INVALID (exit 1); right receipt + wrong image ID → INVALID (claim digest mismatch). Decoded output of an invalid receipt is labelled "UNVERIFIED". `--json` for the bank. Decodes hash_loop and the agreed safety journal. `worker/scripts/make_programs_json.sh` writes `guests/programs.json` (both guests). Commit `092ad42` |
-| 5. fixed-point model | **done** | `guests/fixedlin`: no_std Q16.16, dot + bias + threshold, weights from input. 7 hand-computed maths tests pass; builds for the zkVM target. Commit `4981cae` |
-| 6. DemoBank | **done** | 16 of 16 tests pass in `demo/.venv`, including the 2 real-receipt plumbing tests (real worker receipt + real vc-verify: valid hash-loop receipt still 403 because its journal binds no action; corrupted receipt 403). Commit `e008212` |
-| 7. Dockerfile | written, not built | per your answer: Docker skipped tonight. Commit `0681d32` |
-| Decision 4: canonical JSON | **done** | `demo/common/canonical.py` + Rust `guests/canonical` (vc-canonical). Cross test: identical bytes and sha256 on 4 tricky actions (Urdu/emoji, every escape, 64-bit edges, nesting); both reject floats. Commit `fb214eb` |
-| Contracts | **done** | Additions 5 to 7 appended to `docs/contracts.md` under "Additions (Day 1 night, pending Eisha's OK)"; existing text untouched (git diff: 11 lines added, 0 removed). Commit `b06bf9d` |
-| A. DemoBank FastAPI | **done** | `demo/bank/app.py` (`create_app` factory), canonical.py hashing, journal = agreed 264-byte layout, HTTP tests via TestClient. Commit `e008212` |
-| B. agent_safety guest | **done (dev mode)** | `guests/agent_safety`: action + policy (version, max amount, recipient allow-list, allowed types) + model bytes all from input. Passes → agreed 264-byte journal; any failed check panics, so no receipt can exist. Classifier = marked TODO for Eisha. 11 of 11 dev-mode cases pass; action hash equals Python canonical.py. Image ID `dc87f19a…` in programs.json. Not proven for real yet. Commit `39c3342` |
-| C. worker/README.md | **done** (commit `9025a00`) | run, env vars, Redis keys, blob paths and formats, encryption format, tools, tests |
+| 1. Day 1 finish | **done** | All 4 real runs at po2 19 succeeded (2, 8, 16, 32 chunks). Table in section 2. Commit `30c8454` |
+| 2. split, prove, merge | **done, works on real proofs** | 4 chunks proven separately, lifted, joined as a tree, verified. Final proof 218.1 KB vs 1047.7 KB unmerged. Section 2. Commit `1160189` |
+| 3. vc-worker | **done, real e2e passes** | `worker/tests/e2e.sh`: one hash-loop job through Redis (execute, 4 proves, join tree, finalize) against the mock control plane, with **real proofs**: final succinct receipt VALID, encrypted input + segments at rest, heartbeat, SIGTERM exit 0 + heartbeat removed. Failure paths checked in dev mode: wrong key, missing key, unknown kind, unknown program, path escape → each reports status "error". Commit `9cb8585` |
+| 4. vc-verify + programs.json | **done** | Real receipt → VALID (exit 0); one flipped byte → INVALID (exit 1); right receipt + wrong image ID → INVALID (claim digest mismatch). Decoded output of an invalid receipt is labelled "UNVERIFIED". `--json` for the bank. Decodes hash_loop and the agreed safety journal. `worker/scripts/make_programs_json.sh` writes `guests/programs.json` (both guests). Commit `8d456a0` |
+| 5. fixed-point model | **done** | `guests/fixedlin`: no_std Q16.16, dot + bias + threshold, weights from input. 7 hand-computed maths tests pass; builds for the zkVM target. Commit `7d4bda5` |
+| 6. DemoBank | **done** | (overnight; now 21 of 21, see section 0) 16 of 16 tests pass in `demo/.venv`, including the 2 real-receipt plumbing tests (real worker receipt + real vc-verify: valid hash-loop receipt still 403 because its journal binds no action; corrupted receipt 403). Commit `5867a9a` |
+| 7. Dockerfile | written, not built | per your answer: Docker skipped tonight. Commit `fe58813` |
+| Decision 4: canonical JSON | **done** | `demo/common/canonical.py` + Rust `guests/canonical` (vc-canonical). Cross test: identical bytes and sha256 on 4 tricky actions (Urdu/emoji, every escape, 64-bit edges, nesting); both reject floats. Commit `37cac47` |
+| Contracts | **done** | Additions 5 to 7 appended to `docs/contracts.md` under "Additions (Day 1 night, pending Eisha's OK)"; existing text untouched (git diff: 11 lines added, 0 removed). Commit `1b15ee4` |
+| A. DemoBank FastAPI | **done** | `demo/bank/app.py` (`create_app` factory), canonical.py hashing, journal = agreed 264-byte layout (now 392 bytes with policy_hash, section 0), HTTP tests via TestClient. Commit `5867a9a` |
+| B. agent_safety guest | **done (dev mode)** | `guests/agent_safety`: action + policy (version, max amount, recipient allow-list, allowed types) + model bytes all from input. Passes → journal (overnight: agreed 264-byte layout; now 392 bytes with policy_hash, section 0); any failed check panics, so no receipt can exist. Classifier = marked TODO for Eisha. Overnight 11 of 11 dev-mode cases passed (now 16 of 16); action hash equals Python canonical.py. Image ID now `9343addf…` in programs.json (was `dc87f19a…`). Not proven for real yet. Commit `908a9e5` |
+| C. worker/README.md | **done** (commit `9cb8585`) | run, env vars, Redis keys, blob paths and formats, encryption format, tools, tests |
 | D. segment-size preview | **done** (po2 20 out of memory) | **Laptop preview, not final E5.** po2 18 and 19: 3 real runs each, medians in section 2. po2 20: first run killed for running out of memory, so the 2 remaining repeats were skipped |
 
 ## 2. Real numbers
@@ -43,7 +55,7 @@ In plain words:
 - **Peak RAM stays at about 4.7 GB no matter how many chunks.** The prover handles one chunk at a time, so RAM depends on chunk size (po2), not on job length.
 - **Proof time grows roughly in line with chunks**, about 120 to 140 s per chunk on this laptop (computed from the rows above).
 - **Proof size grows in line with chunks** (about 260 KB per chunk) because `default_prover` returns a composite receipt (one proof per chunk). Task 2 merges them into one.
-- **For VM sizing (run closest to 8 chunks): 800 loops, 8 chunks, proof time 1018.04 s, peak RAM 4712 MB at po2 19.** At po2 20 one chunk needed more than the 7.6 GB available (killed at about 7 GB resident), so VMs proving at the contract default of 20 need clearly more than 8 GB.
+- **For VM sizing (run closest to 8 chunks): 800 loops, 8 chunks, proof time 1018.04 s, peak RAM 4712 MB at po2 19.** At po2 20 one chunk needed more than the 7.6 GB available (killed at about 7 GB resident), so VMs proving at po2 20 need clearly more than 8 GB. (The default is now 19; section 0.)
 - Runs 1 to 3 ran with Chrome open; run 4 started with Chrome open and finished after you closed it.
 
 ### Task 2: split, prove, lift, join, verify (one machine, real proofs): **it works**
@@ -83,8 +95,9 @@ Day 1 host once more on exactly this job for a fair comparison (row `real,400,�
 
 In plain words: merging works with public APIs, and the merged proof is **about 4.8 times smaller**
 and stays the same size however many chunks there are (one lift/join output was about 223 KB
-throughout). The price on one machine is lift + join time: 77.4 s of lifts + 55.3 s of joins
-(about 25% on top of the 390.9 s of chunk proving). On the cloud, the 4 chunk proofs and lifts can
+throughout). The price on one machine is lift + join time: 523.70 s merged vs 463.64 s unmerged
+for the same job, **about 13% more** (523.70 / 463.64 = 1.13). The extra steps are 77.4 s of lifts
++ 55.3 s of joins (the caveat below about in-process vs `r0vm` proving applies to this comparison). On the cloud, the 4 chunk proofs and lifts can
 run in parallel on different workers, and each join level runs in parallel too. Not measured yet;
 needs the cloud machines.
 
@@ -141,17 +154,17 @@ In plain words (laptop preview only):
 
 ## 3. Blockers / failed
 
-- **Day 1 at chunk size po2 20 does not fit in this machine's RAM.** Run 1 (200 loops, 1 chunk) was killed by the kernel out-of-memory killer after 398 s (r0vm at about 7 GB resident; WSL has 7.6 GB). All real Day 1 rows are therefore at **po2 19**. Log: `bench/results/real_run_po2_20.log`. Note: the contract default po2 is 20, so a cloud VM proving at 20 needs clearly more than 8 GB.
+- **Day 1 at chunk size po2 20 does not fit in this machine's RAM.** Run 1 (200 loops, 1 chunk) was killed by the kernel out-of-memory killer after 398 s (r0vm at about 7 GB resident; WSL has 7.6 GB). All real Day 1 rows are therefore at **po2 19**. Log: `bench/results/real_run_po2_20.log`. Note: a cloud VM proving at 20 needs clearly more than 8 GB; the default is now 19 (section 0).
 - Bootstrapping pip with get-pip.py was blocked by the permission system before you installed python3-pip; resolved by your install.
 - My own mistakes, caught and fixed (no effect on any number above): (1) the first attempt to stop the po2-20 sweep killed its own shell, and the processes were then stopped by PID; (2) a bug in `e2e.sh` where every task would have got the same id (counter in a subshell), fixed before the first run; (3) the first try of the Task 2 baseline run never started (unquoted PATH with spaces), restarted correctly.
 - Minor, not fixed: the hashloop host gives a deprecation warning for `risc0_zkvm::is_dev_mode()` (still works; left alone so the Day 1 code stays exactly as measured); a few ResourceWarnings in the bank tests (test databases not closed explicitly); the template's unused `tracing-subscriber` in agent_safety/host.
 
 ## 4. Needs your decision
 
-- **Safety journal binds only `policy_version`, not the policy contents.** A prover could pass a looser policy with the same version number. Options: commit a policy hash, or have the bank map version to an expected policy. I did not change the agreed layout.
-- **The DemoBank certified model hash must stay empty until the classifier exists.** The guest's model_hash is just sha256 of the model bytes it was given; no classifier runs on them yet.
+- ~~Safety journal binds only `policy_version`~~: **decided and done** (section 0): journal now commits policy_hash and the bank checks it. The journal layout changed (264 → 392 bytes, contracts addition 8), so Eisha needs to OK it with the other additions.
+- **The DemoBank certified model hash must stay empty until the classifier exists.** The guest's model_hash is just sha256 of the model bytes it was given; no classifier runs on them yet. The bank now fails closed while it (or the policy hash) is empty: every transfer gets 403.
 - **Encryption protects segments at rest, not from the worker that proves them.** A prove task has to decrypt its segment, and a segment contains the guest's memory, which includes the secret input. So any worker given `enc_key_b64` can see the input. Proposal: high-sensitivity prove tasks only go to the private pool (the control plane's routing). Team decision.
-- **Default po2 20 vs RAM.** The agreed default is 20, but a real prove at 20 did not fit in 7.6 GB twice (Day 1 and preview D; killed at about 7.0 GB), while 19 peaked at about 4.7 GB and 18 at about 2.4 GB. Either size the cloud workers for 20 (well above 8 GB; I could not measure how much) or make 19 the default.
+- ~~Default po2 20 vs RAM~~: **decided and done**: default is 19 (section 0). A real prove at 20 did not fit in 7.6 GB twice; 19 peaked at about 4.7 GB, 18 at about 2.4 GB. The control plane (not Part 1) should use the same default when a job leaves `segment_po2` out.
 - **Lost results.** The worker retries a result report 3 times and then gives up (logged). The control plane should treat a task with no result after a timeout as failed and re-queue it. That's the control plane's side (Talha).
 
 ## 5. Check it in 2 minutes
@@ -165,7 +178,7 @@ worker/target/release/vc-verify worker/.blobs/fixtures/hash_loop_400_real.receip
 # 2. Full worker end to end in dev mode (about 2 s; expect "== E2E PASS (dev)")
 SKIP_BUILD=1 worker/tests/e2e.sh dev 400 19 private
 
-# 3. DemoBank: all 16 tests incl. the 2 real-receipt ones (expect OK)
+# 3. DemoBank: all 21 tests incl. the 2 real-receipt ones (expect OK)
 HASHLOOP_RECEIPT=$PWD/worker/.blobs/fixtures/hash_loop_400_real_worker.receipt \
 VC_VERIFY=$PWD/worker/target/release/vc-verify PROGRAMS_JSON=$PWD/guests/programs.json \
   demo/.venv/bin/python -W ignore::ResourceWarning -m unittest discover -s demo/bank/tests
@@ -175,6 +188,9 @@ python3 -m unittest discover -s demo/common/tests
 
 # 5. Fixed-point maths tests (expect 7 passed)
 (cd guests/fixedlin && cargo test)
+
+# 6. Safety guest, dev mode = fake receipts, logic only (expect "16 of 16 cases passed")
+(cd guests/agent_safety && RISC0_DEV_MODE=1 cargo run --release 2>&1 | grep -E "PASS|FAIL|cases passed")
 ```
 
 The Task 2 real numbers come from `worker/target/release/split_prove_merge <elf> 400 19`
