@@ -1,0 +1,24 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1796765083.023] vc-worker e2e-dev-worker listening on q:private (dev_mode=true, blobs=/home/hp/verifiable-cloud/worker/.blobs/e2e-20261209-022441/blobs, control=http://127.0.0.1:18080)
+[1796765084.032] task t_20261209-022441_1 (execute job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765084.177]   execute: 4 segments, 2097152 cycles, journal 132 B, encrypted=true
+[1796765084.177]   ok in 0.15s -> jobs/j_e2e_dev_20261209-022441/seg/
+[1796765085.134] task t_20261209-022441_2 (prove job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.136]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/0.bin
+[1796765085.142] task t_20261209-022441_3 (prove job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.143]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/1.bin
+[1796765085.150] task t_20261209-022441_4 (prove job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.151]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/2.bin
+[1796765085.157] task t_20261209-022441_5 (prove job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.159]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/3.bin
+[1796765085.331] task t_20261209-022441_6 (join job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.332]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/0-1.bin
+[1796765085.342] task t_20261209-022441_7 (join job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.343]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/2-3.bin
+[1796765085.434] task t_20261209-022441_8 (join job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.434]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/rcpt/0-3.bin
+[1796765085.482] task t_20261209-022441_9 (finalize job j_e2e_dev_20261209-022441 program hash_loop)
+[1796765085.482]   finalize: receipt verified against image ID
+[1796765085.482]   ok in 0.00s -> jobs/j_e2e_dev_20261209-022441/receipt.bin
+[1796765087.550] shutdown requested: no task running, stopping heartbeat
+[1796765087.550] vc-worker stopped cleanly

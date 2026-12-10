@@ -1,0 +1,52 @@
+[package]
+name = "vc-worker"
+version = "0.1.0"
+edition = "2021"
+description = "Verifiable-cloud worker: execute / prove / join / finalize RISC Zero tasks"
+
+[lib]
+name = "vc_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vc-worker"
+path = "src/bin/vc-worker.rs"
+
+[[bin]]
+name = "split_prove_merge"
+path = "src/bin/split_prove_merge.rs"
+
+[[bin]]
+name = "vc-verify"
+path = "src/bin/vc-verify.rs"
+
+[[bin]]
+name = "vc-imageid"
+path = "src/bin/vc-imageid.rs"
+
+[[bin]]
+name = "vc-crypt"
+path = "src/bin/vc-crypt.rs"
+
+[dependencies]
+# Pinned to the team version (cargo-risczero 3.1.0). "prove" exposes the segment-level ProverServer API.
+risc0-zkvm = { version = "=3.1.0", features = ["prove"] }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bincode = "1.3"
+aes-gcm = "0.10"
+base64 = "0.22"
+hex = "0.4"
+redis = "0.27"
+ureq = { version = "2", features = ["json"] }
+signal-hook = "0.3"
+libc = "0.2"
+
+# Proving is unusably slow without optimisation, even in debug builds.
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+debug = 1
+lto = true

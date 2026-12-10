@@ -1,0 +1,24 @@
+== e2e real | job j_e2e_real_20261208-032327 | loops=400 po2=19 pool=private | blobs /home/hp/verifiable-cloud/worker/.blobs/e2e-20261208-032327/blobs
+   execute ok: 4 segments
+   heartbeat: {"worker_id":"e2e-real-worker","pool":"private","state":"idle","task_id":null}
+   prove ok: 4 segments proven + lifted
+   join level ok: 0:1 2:3
+   join level ok: 0:3
+   finalize ok -> jobs/j_e2e_real_20261208-032327/receipt.bin
+   vc-verify | VALID
+   vc-verify | program : hash_loop
+   vc-verify | kind    : succinct
+   vc-verify | output  : {"hash":"d2115d6aa3621f323f2b6647f2873e4628e28dc84e0533740d8981e9e59a293e","loops":400}
+   vc-verify | journal : 90010000d2000000110000005d0000006a000000a3000000620000001f000000320000003f0000002b0000006600000047000000f2000000870000003e0000004600000028000000e20000008d000000c80000004e0000000500000033000000740000000d0000008900000081000000e9000000e50000009a000000290000003e000000
+   segments at rest are encrypted (AES-256-GCM)
+   SIGTERM: worker exited 0, heartbeat key removed
+   execute  t_20261208-032327_1               0.07s  jobs/j_e2e_real_20261208-032327/seg/
+   prove    t_20261208-032327_2             112.68s  jobs/j_e2e_real_20261208-032327/rcpt/0.bin
+   prove    t_20261208-032327_3             113.49s  jobs/j_e2e_real_20261208-032327/rcpt/1.bin
+   prove    t_20261208-032327_4             113.20s  jobs/j_e2e_real_20261208-032327/rcpt/2.bin
+   prove    t_20261208-032327_5             114.43s  jobs/j_e2e_real_20261208-032327/rcpt/3.bin
+   join     t_20261208-032327_6              18.87s  jobs/j_e2e_real_20261208-032327/rcpt/0-1.bin
+   join     t_20261208-032327_7              18.56s  jobs/j_e2e_real_20261208-032327/rcpt/2-3.bin
+   join     t_20261208-032327_8              17.82s  jobs/j_e2e_real_20261208-032327/rcpt/0-3.bin
+   finalize t_20261208-032327_9               0.01s  jobs/j_e2e_real_20261208-032327/receipt.bin
+== E2E PASS (real): 4 segments, wall time 512.1s, receipt 223382 bytes

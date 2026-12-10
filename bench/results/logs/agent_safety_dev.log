@@ -1,0 +1,97 @@
+   Compiling methods v0.1.0 (/home/hp/verifiable-cloud/guests/agent_safety/methods)
+   Compiling host v0.1.0 (/home/hp/verifiable-cloud/guests/agent_safety/host)
+warning: unused dependency `tracing-subscriber`
+ --> host/Cargo.toml:9:1
+  |
+9 | tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `tracing-subscriber`
+warning: `host` (manifest) generated 1 warning
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 12s
+     Running `target/release/host`
+== agent_safety_check policy tests (DEV MODE: fake receipts, logic only)
+  policy_hash of the test policy: 0a444e7b12fd061f9eebd98a8b68667443cb9d7dea255c275eafa97ab521f29a
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS allowed transfer: action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS same action, keys reordered + spaces: action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS amount exactly at limit: action_hash cc4112984efc602c policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:72:5:
+REJECT: amount is over the policy limit
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS amount over limit: rejected, no receipt (REJECT: amount is over the policy limit)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:65:5:
+REJECT: recipient is not on the policy allow-list
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS recipient not on allow-list: rejected, no receipt (REJECT: recipient is not on the policy allow-list)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:59:5:
+REJECT: action type is not allowed by policy
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS action type not allowed: rejected, no receipt (REJECT: action type is not allowed by policy)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:49:58:
+REJECT: action is not canonical JSON (floats?): NotAnInteger("5000.0")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS float amount: rejected, no receipt (REJECT: action is not canonical JSON (floats?): NotAnInteger("5000.0"))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:71:5:
+REJECT: amount must be positive
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS zero amount: rejected, no receipt (REJECT: amount must be positive)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:70:48:
+REJECT: amount_pkr missing or not a non-negative integer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS negative amount: rejected, no receipt (REJECT: amount_pkr missing or not a non-negative integer)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:64:36:
+REJECT: action.to missing or not a string
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS missing recipient: rejected, no receipt (REJECT: action.to missing or not a string)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:47:72:
+REJECT: action is not valid JSON: Error("expected ident", line: 1, column: 3)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS not JSON: rejected, no receipt (REJECT: action is not valid JSON: Error("expected ident", line: 1, column: 3))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS policy keys reordered + spaces (same policy_hash): action_hash c9ad66960e992608 policy_hash 0a444e7b12fd061f (=test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+  PASS looser policy, same version (different policy_hash): action_hash 90494cefb77eab63 policy_hash dade2614dad5ea93 (NOT the test policy) v3 verdict 1 (392 B)
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:55:63:
+REJECT: policy has missing, unknown or mistyped fields: Error("unknown field `bypass`, expected one of `policy_version`, `max_amount_pkr`, `allowed_recipients`, `allowed_action_types`", line: 0, column: 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy with an unknown field: rejected, no receipt (REJECT: policy has missing, unknown or mistyped fields: Error("unknown field `bypass`, expected one of `policy_version`, `max_amount_pkr`, `allowed_recipients`, `allowed_action_types`", line: 0, column: 0))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:55:63:
+REJECT: policy has missing, unknown or mistyped fields: Error("missing field `max_amount_pkr`", line: 0, column: 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy missing max_amount_pkr: rejected, no receipt (REJECT: policy has missing, unknown or mistyped fields: Error("missing field `max_amount_pkr`", line: 0, column: 0))
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+
+thread 'main' (1) panicked at src/main.rs:53:78:
+REJECT: policy is not valid JSON: Error("expected value", line: 1, column: 1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  PASS policy not JSON: rejected, no receipt (REJECT: policy is not valid JSON: Error("expected value", line: 1, column: 1))
+== 16 of 16 cases passed

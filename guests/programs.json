@@ -1,0 +1,4 @@
+[
+  {"name": "agent_safety_check", "elf": "agent_safety/target/riscv-guest/methods/agent_safety_check/riscv32im-risc0-zkvm-elf/release/agent_safety_check.bin", "image_id": "9343addf5c9486246689d328458420a06072089f155d5b5c276c19f71eed9654"},
+  {"name": "hash_loop", "elf": "hashloop/target/riscv-guest/methods/hash_loop/riscv32im-risc0-zkvm-elf/release/hash_loop.bin", "image_id": "d6bca1e6c3ae98a168ce0089f37f4a1ded15218ca347cf487d060b8c32ee3dc3"}
+]

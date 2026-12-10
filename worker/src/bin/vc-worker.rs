@@ -1,0 +1,323 @@
+//! vc-worker --pool <name> [--id <worker_id>]
+//!
+//! Blocks on Redis list q:<pool>, runs contract-2 task messages, reports contract-3 results to
+//! CONTROL_URL/tasks/{task_id}/done, and keeps a contract-4 heartbeat at worker:<id>
+//! (SET every 5 s, 15 s expiry). SIGTERM/SIGINT: finish the current task, report it,
+//! delete the heartbeat key, exit 0.
+//!
+//! Env: CONTROL_URL (required), REDIS_URL (default redis://127.0.0.1:6379/),
+//!      BLOB_DIR, PROGRAMS_JSON, WORKER_ID, RISC0_DEV_MODE. See worker/README.md.
+//!
+//! Contract additions 5-7 (docs/contracts.md) and worker conventions:
+//! - execute: input blob = raw guest input bytes; encrypted (nonce || AES-256-GCM) whenever
+//!   enc_key_b64 is present. Chunk size = optional task field `segment_po2`, default 19.
+//!   Segments go to jobs/<job_id>/seg/<i>.bin (encrypted when a key is present), the journal
+//!   to jobs/<job_id>/journal.bin (plaintext: it is the public output).
+//! - a non-public pool refuses execute/prove tasks without enc_key_b64.
+//! - prove: if the segment is the last one (claim exit code Halted), the journal is attached
+//!   from jobs/<job_id>/journal.bin before lifting.
+//! - finalize: input_key = root (fully joined) receipt; journal from jobs/<job_id>/journal.bin.
+
+use anyhow::{anyhow, bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use vc_worker::blob::{BlobStore, LocalBlobStore};
+use vc_worker::{crypto, now_secs, programs, zk};
+
+/// Contract 2 task message. Unused fields are left out by the control plane.
+#[derive(Debug, Deserialize)]
+struct Task {
+    task_id: String,
+    job_id: String,
+    kind: String,
+    pool: String,
+    program: String,
+    input_key: Option<String>,
+    segment_key: Option<String>,
+    left_key: Option<String>,
+    right_key: Option<String>,
+    output_key: Option<String>,
+    enc_key_b64: Option<String>,
+    /// Contract addition 6: optional on execute, default 19.
+    segment_po2: Option<u32>,
+}
+
+/// Contract 3 task result.
+#[derive(Debug, Serialize)]
+struct TaskResult {
+    task_id: String,
+    status: &'static str,
+    worker_id: String,
+    pool: String,
+    started_at: f64,
+    ended_at: f64,
+    output_key: Option<String>,
+    segments: Option<usize>,
+    cycles: Option<u64>,
+    error: Option<String>,
+}
+
+/// Contract 4 heartbeat.
+#[derive(Debug, Serialize, Clone)]
+struct Heartbeat {
+    worker_id: String,
+    pool: String,
+    state: &'static str,
+    task_id: Option<String>,
+}
+
+/// Contract addition 6: execute uses this when the task has no segment_po2.
+const DEFAULT_SEGMENT_PO2: u32 = 19;
+
+struct Outcome {
+    output_key: Option<String>,
+    segments: Option<usize>,
+    cycles: Option<u64>,
+}
+
+struct Worker {
+    id: String,
+    pool: String,
+    blobs: LocalBlobStore,
+    programs_json: std::path::PathBuf,
+    prover: std::rc::Rc<dyn risc0_zkvm::ProverServer>,
+}
+
+fn log(msg: impl AsRef<str>) {
+    println!("[{:.3}] {}", now_secs(), msg.as_ref());
+}
+
+fn need<'a>(v: &'a Option<String>, name: &str, kind: &str) -> Result<&'a str> {
+    v.as_deref().ok_or_else(|| anyhow!("{kind} task is missing {name}"))
+}
+
+impl Worker {
+    fn key(&self, t: &Task) -> Result<Option<[u8; 32]>> {
+        match &t.enc_key_b64 {
+            Some(k) => Ok(Some(crypto::key_from_b64(k)?)),
+            None if t.pool != "public" && matches!(t.kind.as_str(), "execute" | "prove") => {
+                bail!("pool {:?} is not public but the task has no enc_key_b64; refusing to handle plaintext segments", t.pool)
+            }
+            None => Ok(None),
+        }
+    }
+
+    fn journal_key(job_id: &str) -> String {
+        format!("jobs/{job_id}/journal.bin")
+    }
+
+    fn run(&self, t: &Task) -> Result<Outcome> {
+        match t.kind.as_str() {
+            "execute" => self.execute(t),
+            "prove" => self.prove(t),
+            "join" => self.join(t),
+            "finalize" => self.finalize(t),
+            k => bail!("unknown task kind {k:?}"),
+        }
+    }
+
+    fn execute(&self, t: &Task) -> Result<Outcome> {
+        let key = self.key(t)?;
+        let prog = programs::load(&self.programs_json, &t.program)?;
+        let input = self.blobs.get(need(&t.input_key, "input_key", "execute")?)?;
+        let input = match &key {
+            Some(key) => crypto::decrypt(key, &input).context("decrypt job input")?,
+            None => input,
+        };
+        let po2 = t.segment_po2.unwrap_or(DEFAULT_SEGMENT_PO2);
+        let job = t.job_id.clone();
+        let blobs = &self.blobs;
+        let summary = zk::execute(&prog.elf, &input, po2, |seg| {
+            let k = format!("jobs/{job}/seg/{}.bin", seg.index);
+            let bytes = bincode::serialize(&seg)?;
+            let bytes = match &key {
+                Some(key) => crypto::encrypt(key, &bytes)?,
+                None => bytes,
+            };
+            blobs.put(&k, &bytes)
+        })?;
+        self.blobs.put(&Self::journal_key(&t.job_id), &summary.journal)?;
+        log(format!("  execute: {} segments, {} cycles, journal {} B, encrypted={}", summary.segments, summary.total_cycles, summary.journal.len(), key.is_some()));
+        Ok(Outcome {
+            output_key: Some(t.output_key.clone().unwrap_or_else(|| format!("jobs/{}/seg/", t.job_id))),
+            segments: Some(summary.segments),
+            cycles: Some(summary.total_cycles),
+        })
+    }
+
+    fn prove(&self, t: &Task) -> Result<Outcome> {
+        let key = self.key(t)?;
+        let out = need(&t.output_key, "output_key", "prove")?;
+        let raw = self.blobs.get(need(&t.segment_key, "segment_key", "prove")?)?;
+        let raw = match &key {
+            Some(key) => crypto::decrypt(key, &raw)?,
+            None => raw,
+        };
+        let seg: risc0_zkvm::Segment = bincode::deserialize(&raw).context("segment blob is not a Segment")?;
+        let mut sr = zk::prove_segment(self.prover.as_ref(), &seg)?;
+        if zk::is_final_segment(&sr) {
+            let journal = self.blobs.get(&Self::journal_key(&t.job_id))?;
+            zk::attach_journal(&mut sr, &journal)?;
+        }
+        let lifted = zk::lift(self.prover.as_ref(), &sr)?;
+        self.blobs.put(out, &bincode::serialize(&lifted)?)?;
+        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+    }
+
+    fn join(&self, t: &Task) -> Result<Outcome> {
+        let out = need(&t.output_key, "output_key", "join")?;
+        let a: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.left_key, "left_key", "join")?)?)?;
+        let b: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.right_key, "right_key", "join")?)?)?;
+        let j = zk::join(self.prover.as_ref(), &a, &b)?;
+        self.blobs.put(out, &bincode::serialize(&j)?)?;
+        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+    }
+
+    fn finalize(&self, t: &Task) -> Result<Outcome> {
+        let out = need(&t.output_key, "output_key", "finalize")?;
+        let entry = programs::load_entries(&self.programs_json)?
+            .into_iter()
+            .find(|e| e.name == t.program)
+            .ok_or_else(|| anyhow!("program {:?} not in programs.json", t.program))?;
+        let image_id = programs::parse_image_id(&entry.image_id)?;
+        let root: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.input_key, "input_key", "finalize")?)?)?;
+        let journal = self.blobs.get(&Self::journal_key(&t.job_id))?;
+        let receipt = zk::finalize(root, journal, image_id)?;
+        self.blobs.put(out, &bincode::serialize(&receipt)?)?;
+        log("  finalize: receipt verified against image ID");
+        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+    }
+}
+
+fn report(control: &str, r: &TaskResult) {
+    let url = format!("{}/tasks/{}/done", control.trim_end_matches('/'), r.task_id);
+    for attempt in 1..=3 {
+        match ureq::post(&url).timeout(Duration::from_secs(10)).send_json(r) {
+            Ok(_) => return,
+            Err(e) => {
+                log(format!("  report attempt {attempt} to {url} failed: {e}"));
+                std::thread::sleep(Duration::from_secs(attempt));
+            }
+        }
+    }
+    log(format!("  GAVE UP reporting result for {}", r.task_id));
+}
+
+fn hostname() -> String {
+    std::fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()).unwrap_or_else(|_| "worker".into())
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let mut pool = None;
+    let mut id = std::env::var("WORKER_ID").ok();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--pool" => { pool = args.get(i + 1).cloned(); i += 1; }
+            "--id" => { id = args.get(i + 1).cloned(); i += 1; }
+            a => bail!("unexpected argument {a}; usage: vc-worker --pool <name> [--id <worker_id>]"),
+        }
+        i += 1;
+    }
+    let pool = pool.ok_or_else(|| anyhow!("usage: vc-worker --pool <name> [--id <worker_id>]"))?;
+    let id = id.unwrap_or_else(|| format!("{}-{}-{}", pool, hostname(), std::process::id()));
+    let control = std::env::var("CONTROL_URL").context("CONTROL_URL must be set")?;
+    let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/".into());
+
+    let shutdown = Arc::new(AtomicBool::new(false));
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, shutdown.clone())?;
+    signal_hook::flag::register(signal_hook::consts::SIGINT, shutdown.clone())?;
+
+    let worker = Worker {
+        id: id.clone(),
+        pool: pool.clone(),
+        blobs: LocalBlobStore::from_env()?,
+        programs_json: programs::default_path(),
+        prover: zk::prover()?,
+    };
+    let client = redis::Client::open(redis_url.as_str())?;
+    let mut con = client.get_connection().context("connect to redis")?;
+
+    // Heartbeat thread with its own connection.
+    let hb = Arc::new(Mutex::new(Heartbeat { worker_id: id.clone(), pool: pool.clone(), state: "idle", task_id: None }));
+    let hb_thread = {
+        let hb = hb.clone();
+        let stop = shutdown.clone();
+        let mut hcon = client.get_connection()?;
+        let key = format!("worker:{id}");
+        std::thread::spawn(move || {
+            let mut last = std::time::Instant::now() - Duration::from_secs(10);
+            while !stop.load(Ordering::Relaxed) {
+                if last.elapsed() >= Duration::from_secs(5) {
+                    let body = serde_json::to_string(&*hb.lock().unwrap()).unwrap();
+                    if let Err(e) = redis::cmd("SET").arg(&key).arg(body).arg("EX").arg(15).query::<()>(&mut hcon) {
+                        eprintln!("heartbeat failed: {e}");
+                    }
+                    last = std::time::Instant::now();
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            let _ = redis::cmd("DEL").arg(&key).query::<()>(&mut hcon);
+        })
+    };
+
+    let queue = format!("q:{pool}");
+    log(format!("vc-worker {id} listening on {queue} (dev_mode={}, blobs={}, control={control})", zk::dev_mode(), worker.blobs.root().display()));
+    while !shutdown.load(Ordering::Relaxed) {
+        let popped: Option<(String, String)> = match redis::cmd("BLPOP").arg(&queue).arg(2).query(&mut con) {
+            Ok(v) => v,
+            Err(e) => {
+                log(format!("redis BLPOP error: {e}; retrying"));
+                std::thread::sleep(Duration::from_secs(2));
+                if let Ok(c) = client.get_connection() { con = c; }
+                continue;
+            }
+        };
+        let Some((_, msg)) = popped else { continue };
+        let task: Task = match serde_json::from_str(&msg) {
+            Ok(t) => t,
+            Err(e) => {
+                log(format!("bad task message ({e}): {msg}"));
+                if let Some(tid) = serde_json::from_str::<serde_json::Value>(&msg).ok().and_then(|v| v["task_id"].as_str().map(String::from)) {
+                    let now = now_secs();
+                    report(&control, &TaskResult { task_id: tid, status: "error", worker_id: id.clone(), pool: pool.clone(),
+                        started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")) });
+                }
+                continue;
+            }
+        };
+        {
+            let mut h = hb.lock().unwrap();
+            h.state = "busy";
+            h.task_id = Some(task.task_id.clone());
+        }
+        log(format!("task {} ({} job {} program {})", task.task_id, task.kind, task.job_id, task.program));
+        let started_at = now_secs();
+        let res = worker.run(&task);
+        let ended_at = now_secs();
+        let result = match res {
+            Ok(o) => {
+                log(format!("  ok in {:.2}s -> {}", ended_at - started_at, o.output_key.as_deref().unwrap_or("-")));
+                TaskResult { task_id: task.task_id.clone(), status: "ok", worker_id: worker.id.clone(), pool: worker.pool.clone(),
+                    started_at, ended_at, output_key: o.output_key, segments: o.segments, cycles: o.cycles, error: None }
+            }
+            Err(e) => {
+                log(format!("  FAILED: {e:#}"));
+                TaskResult { task_id: task.task_id.clone(), status: "error", worker_id: worker.id.clone(), pool: worker.pool.clone(),
+                    started_at, ended_at, output_key: None, segments: None, cycles: None, error: Some(format!("{e:#}")) }
+            }
+        };
+        report(&control, &result);
+        let mut h = hb.lock().unwrap();
+        h.state = "idle";
+        h.task_id = None;
+    }
+    log("shutdown requested: no task running, stopping heartbeat");
+    shutdown.store(true, Ordering::Relaxed);
+    hb_thread.join().ok();
+    log("vc-worker stopped cleanly");
+    Ok(())
+}

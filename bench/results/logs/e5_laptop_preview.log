@@ -1,0 +1,113 @@
+== LAPTOP PREVIEW, NOT FINAL E5 | loops=400 runs=3 po2=18 19 20 | 2026-12-08 03:37:00
+=== run 1 of 9: po2=18 repeat 1 (03:37:00) ===
+
+proving finished after 459.1s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 18
+chunks (segments)  : 8
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 458.96 s
+check time         : 126.85 ms
+proof size         : 1999.5 KB
+peak RAM           : 2371 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 2 of 9: po2=18 repeat 2 (03:44:39) ===
+
+proving finished after 462.0s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 18
+chunks (segments)  : 8
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 461.88 s
+check time         : 126.11 ms
+proof size         : 1999.5 KB
+peak RAM           : 2371 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 3 of 9: po2=18 repeat 3 (03:52:22) ===
+
+proving finished after 462.6s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 18
+chunks (segments)  : 8
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 462.47 s
+check time         : 127.01 ms
+proof size         : 1999.5 KB
+peak RAM           : 2370 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 4 of 9: po2=19 repeat 1 (04:00:04) ===
+
+proving finished after 467.2s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 19
+chunks (segments)  : 4
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 467.20 s
+check time         : 68.17 ms
+proof size         : 1047.7 KB
+peak RAM           : 4709 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 5 of 9: po2=19 repeat 2 (04:07:52) ===
+
+proving finished after 467.9s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 19
+chunks (segments)  : 4
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 467.84 s
+check time         : 68.47 ms
+proof size         : 1047.7 KB
+peak RAM           : 4709 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 6 of 9: po2=19 repeat 3 (04:15:40) ===
+
+proving finished after 468.3s                              
+
+===== hashloop result: REAL =====
+loops              : 400
+chunk size (po2)   : 19
+chunks (segments)  : 4
+total work (cycles): 2097152
+useful work(cycles): 1766958
+proof time         : 468.23 s
+check time         : 68.37 ms
+proof size         : 1047.7 KB
+peak RAM           : 4711 MB
+final hash starts  : d2115d6aa3621f32
+row appended to    : /home/hp/verifiable-cloud/bench/results/e5_laptop_preview_runs.csv
+=== run 7 of 9: po2=20 repeat 1 (04:23:28) ===
+
+proving finished after 81.7s                              
+
+thread 'main' (38522) panicked at host/src/main.rs:72:29:
+proving failed: rx len failed
+
+Caused by:
+    failed to fill whole buffer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+!!! po2=20 repeat 1: out of memory (kernel OOM kill). Skipping the remaining repeats at po2=20.
+label,loops,chunk_po2,runs,chunks,total_cycles,median_proof_s,median_check_ms,median_proof_kb,median_peak_ram_mb,min_proof_s,max_proof_s
+laptop preview not final E5,400,18,3,8,2097152,461.88,126.85,1999.5,2371,458.96,462.47
+laptop preview not final E5,400,19,3,4,2097152,467.84,68.37,1047.7,4709,467.20,468.23
+
+== done 2026-12-08 04:24:50 (LAPTOP PREVIEW, NOT FINAL E5)
