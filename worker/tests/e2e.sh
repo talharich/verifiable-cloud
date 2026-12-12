@@ -147,6 +147,16 @@ wait_task "$TID"
 T1=$(date +%s.%N)
 echo "   finalize ok -> jobs/$JOB/receipt.bin"
 
+# 6b. contract addition 9: every result says whether the worker ran in dev mode (fake receipts)
+python3 -I - "$MOCK_LOG" "$MODE" <<'PY' || fail "dev_mode field missing or wrong in a task result"
+import json, sys
+want = sys.argv[2] == "dev"
+rows = [json.loads(l) for l in open(sys.argv[1])]
+bad = [r["task_id"] for r in rows if r.get("dev_mode") is not want]
+sys.exit(1 if bad or not rows else 0)
+PY
+echo "   every task result has dev_mode=$([[ $MODE == dev ]] && echo true || echo false)"
+
 # 7. independent check with vc-verify
 blob_get "jobs/$JOB/receipt.bin" "$RUN_DIR/receipt.bin"
 VOUT="$("$W/target/release/vc-verify" "$RUN_DIR/receipt.bin" --program "$PROGRAM" 2>&1)"; VRC=$?

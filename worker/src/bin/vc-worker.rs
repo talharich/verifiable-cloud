@@ -58,6 +58,8 @@ struct TaskResult {
     segments: Option<usize>,
     cycles: Option<u64>,
     error: Option<String>,
+    /// Contract addition 9: true when this worker runs with RISC0_DEV_MODE (fake receipts).
+    dev_mode: bool,
 }
 
 /// Contract 4 heartbeat.
@@ -285,7 +287,7 @@ fn main() -> Result<()> {
                 if let Some(tid) = serde_json::from_str::<serde_json::Value>(&msg).ok().and_then(|v| v["task_id"].as_str().map(String::from)) {
                     let now = now_secs();
                     report(&control, &TaskResult { task_id: tid, status: "error", worker_id: id.clone(), pool: pool.clone(),
-                        started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")) });
+                        started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")), dev_mode: zk::dev_mode() });
                 }
                 continue;
             }
@@ -303,12 +305,12 @@ fn main() -> Result<()> {
             Ok(o) => {
                 log(format!("  ok in {:.2}s -> {}", ended_at - started_at, o.output_key.as_deref().unwrap_or("-")));
                 TaskResult { task_id: task.task_id.clone(), status: "ok", worker_id: worker.id.clone(), pool: worker.pool.clone(),
-                    started_at, ended_at, output_key: o.output_key, segments: o.segments, cycles: o.cycles, error: None }
+                    started_at, ended_at, output_key: o.output_key, segments: o.segments, cycles: o.cycles, error: None, dev_mode: zk::dev_mode() }
             }
             Err(e) => {
                 log(format!("  FAILED: {e:#}"));
                 TaskResult { task_id: task.task_id.clone(), status: "error", worker_id: worker.id.clone(), pool: worker.pool.clone(),
-                    started_at, ended_at, output_key: None, segments: None, cycles: None, error: Some(format!("{e:#}")) }
+                    started_at, ended_at, output_key: None, segments: None, cycles: None, error: Some(format!("{e:#}")), dev_mode: zk::dev_mode() }
             }
         };
         report(&control, &result);
