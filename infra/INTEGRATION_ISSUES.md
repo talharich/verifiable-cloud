@@ -8,7 +8,7 @@ nothing here blocks the local private-pool demo unless it says so.
 | # | Owner | Severity | Short |
 |---|---|---|---|
 | 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend |
-| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed) |
+| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it |
 | 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) |
 | 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) |
 | 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` |
@@ -40,15 +40,27 @@ nothing here blocks the local private-pool demo unless it says so.
 
 - **What's wrong:** guests' `Cargo.lock` files are gitignored, so every build resolves its own
   dependency versions and gets different ELFs. Committed `guests/programs.json` has `hash_loop`
-  `d6bca1e6…`; Eisha's build got `5a8e6235…`; the worker image built here has its own
-  (recorded in infra/.run/vc/programs.json after `infra/extract_verifier.sh`).
+  `d6bca1e6…`; Eisha's build got `5a8e6235…`; the image built here
+  (`vc-worker:cbdb9ab17a7c`, 2026-12-12) has `hash_loop` `41cb6c1c…` and `agent_safety_check`
+  `229ee246…` (committed file: `9343addf…`). Three builds, three different IDs.
 - **Effect:** a receipt only verifies against the programs.json of the machine that built the
   worker. DemoBank, the verifier page and every pool must agree on one ID.
 - **Part 3 workaround:** the verifier page and bench receipt checks use `vc-verify` and
   `programs.json` copied out of the same worker image (`infra/extract_verifier.sh`).
-- **Smallest fix:** commit each guest's `Cargo.lock` (remove the ignore) and regenerate
-  `guests/programs.json`; or treat the worker image as the single source and publish its
-  programs.json with it.
+- **Fix agreed for the demo: build the worker image ONCE and push it; never rebuild per machine.**
+  One image, `ghcr.io/abdurrafay2006/vc-worker:<git sha>`, is the single source of truth:
+  - built once from a clean commit (`infra/build_worker.sh`, which builds `worker/Dockerfile`
+    unchanged except `CARGO_BUILD_JOBS=2` in the build stage so it fits a 10 GB laptop), then pushed;
+  - the laptop's private workers and every cloud VM pull that exact tag (`WORKER_IMAGE` in
+    infra/.env); nobody runs `docker build` for the worker on their own machine;
+  - `programs.json` and `vc-verify` for the verifier page, bench and DemoBank are copied out of the
+    same image (`infra/extract_verifier.sh IMAGE`), so every image ID matches what the workers prove.
+- **Ask to Part 1:** treat the pushed image as the release. When worker/ or guests/ change, build and
+  push one new image tagged with the commit sha and tell Part 3 the tag; don't hand out IDs from a
+  local build. Still worth doing so a rebuild gives the same IDs: commit the `Cargo.lock` of
+  `guests/hashloop` and `guests/agent_safety` (both have `Cargo.lock` in their `.gitignore`;
+  `canonical` and `fixedlin` already commit theirs), then regenerate the committed
+  `guests/programs.json` from that image.
 
 ### 3. Metering rates are for machines we don't run (Eisha)
 

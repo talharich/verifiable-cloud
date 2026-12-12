@@ -37,6 +37,7 @@ Cloud VMs join the tailnet (Tailscale, ephemeral key) and reach the laptop's Red
 | `cd infra && docker compose up -d --scale worker=4` | resize the private pool | no |
 | `cd infra && docker compose ps` | health of each service (`healthy` / `exited (0)` for minio-init is good) | no |
 | `infra/push_image.sh` | build + push the stub image | no |
+| `infra/build_worker.sh` | build the REAL vc-worker once (tag = git sha, cargo jobs capped at 2 for a 10 GB laptop), detached, live status; `--status` to watch again. Everyone then pulls that one image | no |
 | `infra/gcp/public_pool.sh up` | new instance template + MIG `vc-public` at size 0 | no (no VMs yet) |
 | `infra/gcp/public_pool.sh resize N` | run N Spot VMs (asks first, shows an hourly estimate) | **yes** |
 | `infra/gcp/public_pool.sh status` / `down` | show / delete MIG + templates | no |
