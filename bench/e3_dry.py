@@ -6,8 +6,9 @@ Inputs are real guest inputs from bench/inputs/<program>.bin (made by bench/make
 same script drives fake workers, vc-worker in dev mode, and real proving. A program missing from
 guests/programs.json (fraud_check, until Part 1 adds it) is replaced by hash_loop, and the CSV says so.
 """
-import argparse, base64, csv, json, os, time
+import argparse, base64, csv, json, os, sys, time
 import httpx
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root, for `control`
 from control.config import CFG
 
 ap = argparse.ArgumentParser()

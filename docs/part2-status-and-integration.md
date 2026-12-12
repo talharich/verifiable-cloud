@@ -65,7 +65,7 @@ Earlier changes still stand: SeaweedFS instead of MinIO, bucket `vc-jobs`, API o
 
 ### Part 2
 
-- [ ] **E3 dry run** on fake workers (about 25 min) for the placement column: expected `secrets_seen_by_untrusted` 5 / 0 / 0 for all_public / all_private / hybrid. A dev-mode run with the real worker is also possible now (`--workers dev`).
+- [x] **E3 dry run** on fake workers (Dec 12): `bench/results/e3_dry.csv`, 90 of 90 jobs done. `secrets_seen_by_untrusted` is **5 / 0 / 0** for all_public / all_private / hybrid in all 3 runs. Only that column is a real result; time and cost come from fake workers at 50x speed (about 72 / 145 / 44 s per run, with hybrid fastest because it uses all three pools). `fraud_check` ran as `hash_loop` until its guest exists.
 - [ ] **Clean re-run of the preemption test** with the real worker: kill `vc-worker` mid-prove and watch the task requeue on heartbeat expiry and finish on a second worker.
 - [ ] Push `part2-control-plane` and open a PR into `main` (Eisha).
 - [ ] Check the deepset/prompt-injections licence before anything is published.
