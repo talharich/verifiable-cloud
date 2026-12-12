@@ -99,3 +99,12 @@ model_hash = sha256( u32_le(4096) || i32_le(weights[0]) || ... || i32_le(weights
 Python: demo/common/canonical.py safety_model_hash; Rust: vc_canonical::safety::model_hash. The journal layout of
 addition 8 is unchanged (392 bytes).
 
+
+### 11. fraud_check guest (integration issue 9)
+Program name fraud_check (guests/fraud). Input, in order (risc0 serde words): weights: Vec<i32> (exactly 29, Q16.16,
+features V1..V28 and Amount), bias_s2: i64 (scale 2^32; two words, low first), transactions: Vec<i32> (the batch
+flattened, n x 29 values, each round(x * 2^16); n >= 1). These are "weights", "bias_s2" and the "x" rows of
+guests/fraud/weights.json and test_transactions.json; bench/make_inputs.py writes bench/inputs/fraud_check.bin.
+Rule, exact integers: fraud <=> dot(weights, x) + bias_s2 >= 0, the dot product kept at scale 2^32 (no rounding).
+Journal (risc0 serde, 136 bytes): model_hash: [u8; 32] = sha256(u32_le(29) || i32_le(w[0..29]) || i64_le(bias_s2)),
+n_transactions: u32, flagged: u32. The transactions themselves are not in the journal.

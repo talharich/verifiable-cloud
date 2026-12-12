@@ -1,0 +1,8 @@
+== fraud_check tests (DEV MODE: fake receipts, logic only)
+  model_hash of weights.json: ad3323f15d729f894922e428360bc15f860f9d1ca8a4bdb2df865bce4d61a949
+  PASS each row alone: 498 of 498 rows give their expected "fixed" verdict
+  PASS whole file as one batch: Ok((498, 101)) (expected n 498 flagged 101)
+  PASS 28 weights: rejected, no receipt
+  PASS empty batch: rejected, no receipt
+  PASS batch not a multiple of 29: rejected, no receipt
+== 5 of 5 checks passed

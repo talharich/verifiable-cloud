@@ -93,3 +93,9 @@ dev,j_e2e_agent_safety_check_dev_20261213-033214,n/a,default,private,t_20261213-
 real,j_e2e_agent_safety_check_real_20261213-033236,n/a,default,private,t_20261213-033236_1,execute,0.062,jobs/j_e2e_agent_safety_check_real_20261213-033236/seg/,ok
 real,j_e2e_agent_safety_check_real_20261213-033236,n/a,default,private,t_20261213-033236_2,prove,64.329,jobs/j_e2e_agent_safety_check_real_20261213-033236/rcpt/0.bin,ok
 real,j_e2e_agent_safety_check_real_20261213-033236,n/a,default,private,t_20261213-033236_3,finalize,0.015,jobs/j_e2e_agent_safety_check_real_20261213-033236/receipt.bin,ok
+dev,j_e2e_fraud_check_dev_20261213-033949,n/a,default,private,t_20261213-033949_1,execute,0.042,jobs/j_e2e_fraud_check_dev_20261213-033949/seg/,ok
+dev,j_e2e_fraud_check_dev_20261213-033949,n/a,default,private,t_20261213-033949_2,prove,0.002,jobs/j_e2e_fraud_check_dev_20261213-033949/rcpt/0.bin,ok
+dev,j_e2e_fraud_check_dev_20261213-033949,n/a,default,private,t_20261213-033949_3,finalize,0.001,jobs/j_e2e_fraud_check_dev_20261213-033949/receipt.bin,ok
+real,j_e2e_fraud_check_real_20261213-034236,n/a,default,private,t_20261213-034236_1,execute,0.044,jobs/j_e2e_fraud_check_real_20261213-034236/seg/,ok
+real,j_e2e_fraud_check_real_20261213-034236,n/a,default,private,t_20261213-034236_2,prove,112.308,jobs/j_e2e_fraud_check_real_20261213-034236/rcpt/0.bin,ok
+real,j_e2e_fraud_check_real_20261213-034236,n/a,default,private,t_20261213-034236_3,finalize,0.015,jobs/j_e2e_fraud_check_real_20261213-034236/receipt.bin,ok

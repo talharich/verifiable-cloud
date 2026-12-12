@@ -115,7 +115,7 @@ the journal are not encrypted: they are proofs and public output. Tool: `vc-cryp
 ## Other tools
 
 - `vc-verify <receipt> --program <name> [--programs file] [--json]`: prints `VALID`/`INVALID` and
-  the decoded output (hash_loop and agent_safety_check are known; others show journal hex). The
+  the decoded output (hash_loop, agent_safety_check and fraud_check are known; others show journal hex). The
   safety journal is decoded as action_hash, model_hash, policy_hash, policy_version, verdict
   (contracts addition 8). Exit
   0 = valid, 1 = invalid, 2 = usage error. `--json` gives one JSON line (used by DemoBank).
