@@ -12,6 +12,9 @@ attr() { md "attributes/$1"; }
 POOL="$(attr vc-pool)"; IMAGE="$(attr vc-worker-image)"; LAPTOP="$(attr vc-laptop-ip)"
 NAME="$(md name)"
 log "boot: instance=$NAME pool=$POOL image=$IMAGE"
+# Confidential VMs: show that the guest kernel runs with AMD SEV memory encryption.
+SEV="$(dmesg 2>/dev/null | grep -m1 -iE 'Memory Encryption Features active|SEV' | sed 's/^\[[^]]*\] *//')"
+log "memory encryption: ${SEV:-none reported by the kernel (not a confidential VM)}"
 
 # 1. Docker (skipped on reboots, e.g. a confidential VM being started again)
 if ! command -v docker >/dev/null; then

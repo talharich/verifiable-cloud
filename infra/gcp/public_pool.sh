@@ -20,6 +20,8 @@ conf_running_vcpus() {
 
 cmd_up() {
   require WORKER_IMAGE LAPTOP_TS_IP REDIS_PASSWORD TS_AUTHKEY
+  gc compute firewall-rules describe vc-tailscale-udp --format="value(name)" >/dev/null 2>&1 \
+    || echo "WARNING: firewall rule vc-tailscale-udp missing (infra/gcp/firewall.sh up): Tailscale may relay via DERP" >&2
   [[ "$WORKER_IMAGE" != *"<user>"* ]] || { echo "replace <user> in WORKER_IMAGE in infra/.env" >&2; exit 1; }
   local tpl="vc-public-tpl-$(date +%Y%m%d-%H%M%S)"
   echo "== creating instance template $tpl ($PUBLIC_MACHINE, Spot, image $WORKER_IMAGE)"
