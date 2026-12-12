@@ -1,0 +1,25 @@
+api_url: http://localhost:8001   # 8001: port 8000 is used by another project on this laptop
+redis_url: redis://localhost:6379/0
+# Blob storage. local = a folder shared with vc-worker (set the worker's BLOB_DIR to the same
+# path); the only backend vc-worker has today. s3 = SeaweedFS/MinIO/GCS, needed once workers run on
+# other machines (vc-worker needs its S3 backend first; see worker/README.md "Blob storage").
+blob_backend: local
+blob_dir: blobs
+s3_endpoint: http://localhost:8333
+s3_access_key: vcadmin
+s3_secret_key: vcadmin-secret
+bucket: vc-jobs        # S3 bucket names need 3+ characters; "vc" is rejected
+db_url: sqlite:///control/vc.db
+mode: hybrid            # hybrid | all_public | all_private
+usd_to_pkr: 278
+rates_usd_per_hour:
+  private: 0.169        # on-demand n2d-standard-4 equivalent (stated assumption)
+  confidential: 0.2027  # n2d-standard-4 + AMD SEV premium
+  public: 0.035         # n2d-standard-4 Spot
+# Real vc-worker on the laptop at po2 19 (MORNING_REPORT.md): prove+lift 113-130 s, join ~19 s,
+# execute and finalize under 1 s. Leases are 3x these.
+expected_seconds: {execute: 10, prove: 150, join: 25, finalize: 5}
+lease_multiplier: 3
+max_attempts: 3
+saturated_queue_per_worker: 2   # used by place()
+long_public_queue: 20           # used by place()

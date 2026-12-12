@@ -1,0 +1,11 @@
+services:
+  redis:
+    image: redis:7
+    command: redis-server --save "" --appendonly no   # keys never written to disk (Step 10)
+    ports: ["6379:6379"]
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    ports: ["8333:8333", "8888:8888"]   # 8333 = S3 API, 8888 = file browser
