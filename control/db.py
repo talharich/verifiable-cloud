@@ -1,9 +1,20 @@
 import json, time, uuid
 from typing import Optional
+from sqlalchemy import event
 from sqlmodel import SQLModel, Field, Session, create_engine, select
 from control.config import CFG
 
-engine = create_engine(CFG["db_url"], connect_args={"check_same_thread": False})
+# timeout: wait up to 30 s for a lock instead of failing with "database is locked".
+engine = create_engine(CFG["db_url"], connect_args={"check_same_thread": False, "timeout": 30})
+
+@event.listens_for(engine, "connect")
+def _sqlite_pragmas(dbapi_conn, _):
+    # WAL lets the dashboard and status polls read while a worker callback writes.
+    # Without it, concurrent requests hit "database is locked" (seen with Python 3.14 in WSL).
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA busy_timeout=30000")
+    cur.close()
 
 def new_id(prefix):
     return f"{prefix}_{uuid.uuid4().hex[:8]}"

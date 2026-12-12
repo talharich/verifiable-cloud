@@ -45,7 +45,10 @@ def submit(j: JobIn):
     pool, reason = scheduler.place(j.sensitivity, infra.cluster_state(), CFG["mode"])
     job = Job(id=new_id("j"), program=j.program, sensitivity=j.sensitivity, pool=pool, segment_po2=j.segment_po2)
     jid = job.id
-    key = crypto.new_job_key(jid) if j.sensitivity in ("high", "medium") else None
+    # A key for every secret job, and for any job outside the public pool: vc-worker refuses an
+    # execute/prove task on private or confidential that has no key (e.g. a low job upgraded by
+    # place(), or any job in all_private mode).
+    key = crypto.new_job_key(jid) if j.sensitivity in ("high", "medium") or pool != "public" else None
     infra.put(graph.input_key(jid), crypto.encrypt(key, raw) if key else raw)
     with Session(engine) as s:
         s.add(job)

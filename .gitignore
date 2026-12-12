@@ -6,5 +6,6 @@ target/
 .venv/
 __pycache__/
 .pytest_cache/
-control/vc.db
+control/vc.db*
 control/train/data/
+blobs/

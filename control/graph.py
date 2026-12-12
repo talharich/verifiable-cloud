@@ -76,8 +76,9 @@ def on_task_done(res):
             s.commit()
             up = parent(t.lo, t.hi, job.n_segments)
             if up is None:              # this receipt covers every segment
-                push_task(s, job, "finalize", left_key=t.output_key, input_key=job.journal_key,
-                          output_key=f"jobs/{job.id}/receipt.bin")
+                # contracts addition 5: input_key = root receipt; the worker reads the journal
+                # from jobs/<job>/journal.bin, where execute stored it
+                push_task(s, job, "finalize", input_key=t.output_key, output_key=f"jobs/{job.id}/receipt.bin")
             else:
                 (plo, phi), (slo, shi) = up
                 sibling = s.exec(select(Task).where(Task.job_id == job.id, Task.lo == slo, Task.hi == shi,

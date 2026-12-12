@@ -47,7 +47,8 @@ def run(msg):
         both = infra.get(msg["left_key"]) + infra.get(msg["right_key"])
         infra.put(msg["output_key"], hashlib.sha256(both).digest())
     elif kind == "finalize":
-        infra.put(msg["output_key"], b"RECEIPT" + infra.get(msg["left_key"]) + infra.get(msg["input_key"]))
+        journal = infra.get(f"jobs/{msg['job_id']}/journal.bin")      # same as vc-worker
+        infra.put(msg["output_key"], b"RECEIPT" + infra.get(msg["input_key"]) + journal)
     return out
 
 def main():
