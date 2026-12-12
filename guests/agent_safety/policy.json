@@ -1,0 +1,6 @@
+{
+  "version": "policy-v1",
+  "allowed_types": ["transfer"],
+  "max_amount_pkr": 20000,
+  "allow_list": {"ACC-1001": ["ACC-2042", "ACC-3003"]}
+}

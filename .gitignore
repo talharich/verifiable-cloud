@@ -1,3 +1,10 @@
 target/
 *.bin
 .env
+
+# Part 2 (control plane)
+.venv/
+__pycache__/
+.pytest_cache/
+control/vc.db
+control/train/data/
