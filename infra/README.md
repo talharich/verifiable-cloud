@@ -50,9 +50,13 @@ Cloud VMs join the tailnet (Tailscale, ephemeral key) and reach the laptop's Red
 | `.venv/bin/python -m unittest infra/autoscaler/test_autoscaler.py` | autoscaler decision tests | no |
 | `.venv/bin/streamlit run dashboard/app.py` | dashboard at http://localhost:8501 (Windows browser) | no |
 
-Rough hourly costs (estimates from third-party price lists, not results; check the GCP pricing page):
-public Spot `e2-standard-4` ≈ $0.06–0.08 per VM; confidential `c2d-standard-4` ≈ $0.15 per VM; plus
-a few tenths of a cent per VM for the 20 GB disk and the external IP. Free-trial limit: 32 vCPUs in
+Hourly cost estimates (Google's Cloud Billing Catalog, asia-south1, prices effective 2026-12-11; estimates, not results):
+- public Spot `e2-standard-4`: $0.0966 machine + $0.0025 external IP + $0.0033 for the 20 GB disk ≈ **$0.10 per VM**
+  (6 VMs ≈ $0.61/hour). Spot prices can change up to once a day.
+- confidential `c2d-standard-4`: $0.1199 machine + at least $0.022 SEV extra (4 × $0.005479 per vCPU, from
+  Google's Confidential VM pricing page; its per-GB part is not confirmed) + $0.005 IP + $0.0033 disk
+  ≈ **$0.15 per VM** while running. Stopped: only the disk (≈ $0.0033/hour).
+Free-trial limit: 32 vCPUs in
 all; the autoscaler keeps public + confidential ≤ 28 vCPUs (6 × 4 + 1 × 4 = 28 exactly).
 
 ## What the outputs mean
