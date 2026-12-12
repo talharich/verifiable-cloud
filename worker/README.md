@@ -134,9 +134,9 @@ tests/e2e.sh dev 400 default private      # same, segment_po2 left out: expect 4
 nohup tests/e2e.sh real 400 19 private > ../bench/results/logs/e2e_real.log 2>&1 &   # real proofs
 
 # Another program: give its raw input and a string the decoded output must contain.
-../guests/agent_safety/target/release/host write-input ../demo/bank/tests/fixtures/safety_{action,policy}.json \
-    ../demo/bank/tests/fixtures/safety_model_placeholder.txt /tmp/safety_in.dat
-PROGRAM=agent_safety_check INPUT_FILE=/tmp/safety_in.dat EXPECT='"approve":true' tests/e2e.sh real 0 default private
+(cd .. && python3 bench/make_inputs.py)   # honest demo action + policy.json + weights.json
+PROGRAM=agent_safety_check INPUT_FILE=../bench/inputs/agent_safety_check.bin EXPECT='"approve":true' tests/e2e.sh real 0 default private
+# PROGRAMS_JSON=../guests/programs.local.json if your local build's image IDs differ from the committed file
 ```
 
 Same job against S3/MinIO (every blob, the e2e script's own input upload and receipt download

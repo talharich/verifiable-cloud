@@ -70,10 +70,10 @@ The execute task message carries an optional "segment_po2" field (copied from th
 For high/medium jobs the input is encrypted with the same per-job key and format as segments: 12-byte random nonce followed by AES-256-GCM ciphertext+tag. That exact format is used everywhere.
 
 ### 8. Safety journal and DemoBank checks
-The agent_safety_check guest reads, in order: the action as JSON text, the policy as JSON text, and the model bytes. The policy JSON has exactly the fields policy_version, max_amount_pkr, allowed_recipients and allowed_action_types; anything else is rejected.
+The agent_safety_check guest reads, in order: the action as JSON text, the policy as JSON text, and the model (since addition 10: weights and bias, not bytes). The policy JSON has exactly the fields policy_version, max_amount_pkr, allowed_recipients and allowed_action_types; anything else is rejected.
 If every check passes it commits, in this order (risc0 serde, each u8 takes a 4-byte word, 392 bytes in total):
   action_hash: [u8; 32]   = sha256(canonical JSON of the action)
-  model_hash: [u8; 32]    = sha256(model bytes)
+  model_hash: [u8; 32]    = sha256 of the model (definition in addition 10)
   policy_hash: [u8; 32]   = sha256(canonical JSON of the policy)
   policy_version: u32
   verdict: u8             = 1 (approve; a rejected action panics, so it never gets a receipt)
@@ -86,3 +86,16 @@ its own RISC0_DEV_MODE (true = the receipts it made are FAKE and only verify wit
 that does not know the field ignores it (the control plane's TaskResult model accepts it today and drops it).
 Proposed storage on the control plane: task.dev_mode = the value received (null if missing), and
 job.dev_mode = true if any of its tasks reported true.
+
+### 10. Safety classifier input and model_hash (integration issue 9; replaces "model bytes" in 8)
+The agent_safety_check guest reads, in order (risc0 serde words): action_json: String, policy_json: String,
+weights: Vec<i32> (exactly 4096 values, scale 2^16), bias: i32 (scale 2^16). These are "weights" and "bias_s" of
+guests/agent_safety/weights.json. Any other number of weights is rejected.
+Classifier (Eisha's model, docs/models.md): the text is action.memo (a missing memo counts as ""; a memo that is not
+a string is rejected). Tokens = the runs of a-z after lowercasing (Unicode lowercase, like Python str.lower());
+bucket = FNV-1a 32 of the token % 4096; score = sum of weights[bucket] over all tokens + bias, exact integer.
+score >= 0 means injection: the guest panics, so no receipt exists.
+model_hash = sha256( u32_le(4096) || i32_le(weights[0]) || ... || i32_le(weights[4095]) || i32_le(bias) ), 16,392 bytes.
+Python: demo/common/canonical.py safety_model_hash; Rust: vc_canonical::safety::model_hash. The journal layout of
+addition 8 is unchanged (392 bytes).
+
