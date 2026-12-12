@@ -39,7 +39,7 @@ Local dev address: `http://<laptop>:8001` (port 8000 is taken on the dev laptop)
 | execute | `input_key` | `jobs/<job>/seg/<i>.bin` for i = 0..N-1, and the journal to `output_key` |
 | prove | `segment_key` | the receipt to `output_key` |
 | join | `left_key`, `right_key` | the joined receipt to `output_key` |
-| finalize | the root receipt from `left_key`, the journal from `input_key` | the final receipt to `output_key` |
+| finalize | the root receipt from `input_key`, the journal from `jobs/<job>/journal.bin` (contracts addition 5) | the final receipt to `output_key` |
 
 ## Task result (contract 3), `POST /tasks/{task_id}/done`
 
@@ -52,11 +52,11 @@ Local dev address: `http://<laptop>:8001` (port 8000 is taken on the dev laptop)
 
 ## Leases and retries
 
-A running task is requeued when its worker's heartbeat expires or when it runs past 3x its expected time (execute 10 s, prove 60 s, join 10 s, finalize 5 s). After 3 attempts the job fails, its key is deleted and its objects are removed.
+A running task is requeued when its worker's heartbeat expires or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails, its key is deleted and its objects are removed.
 
 ## Object keys (bucket `vc-jobs`)
 
-`jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
+Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K) or `s3` (bucket `vc-jobs`). Keys: `jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
 
 ## For the autoscaler
 

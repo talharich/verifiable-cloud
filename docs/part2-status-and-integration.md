@@ -1,138 +1,118 @@
-# Part 2 (Control Plane): status, what's left, and how Talha integrates
+# Part 2 (Control Plane): status, integration with Part 1, and what's left
 
-Updated Dec 10, 2026. Covers Part 2 of the 1-week plan and the 12-step control-plane guide.
+Updated Dec 12, 2026. Branch `part2-control-plane`. Covers Part 2 of the 1-week plan and its integration with Part 1 (`vc-worker`, guests, `vc-verify`).
 
-**In one line:** the control plane is built and runs end to end on a laptop against fake workers. Integration now needs Talha's real `vc-worker`, `programs.json` and the cloud pools. Real workers can only connect through the frozen contracts (with one small addition, `segment_po2`, described below).
+**In one line:** the control plane now drives Talha's real `vc-worker` end to end on one laptop. A high job was **really proven** (2 segments, encrypted, joined, finalized) and `vc-verify` says **VALID**. Next come the cloud pools, which need an S3 backend in `vc-worker`, and the missing pieces listed in section 3.
 
 ---
 
 ## 1. What is done
 
-### Plan items (Part 2)
+### Part 2 plan items
 
 | Plan item | Status | Evidence |
 | --- | --- | --- |
-| 2.0 Fraud model (Kaggle, logistic regression, 2^16 fixed point) | Done | Fraud recall 0.918, precision 0.059; fixed point matches sklearn on **100%** of 56,962 test rows. `guests/fraud/weights.json` and `test_transactions.json` (98 fraud + 400 normal rows) |
-| 2.0 Safety classifier (deepset/prompt-injections) | Done | Injection precision 0.978, recall 0.733; fixed-point agreement **100%**. `guests/agent_safety/weights.json`, `test_strings.json`, `policy.json`. Poisoned string scores +14027 (injection), rent string −144211 (benign) |
-| 2.1 API + SQLite skeleton + fake worker | Done | `control/main.py`, `control/db.py` (tables `job`, `task`, `worker`, `event`), `control/fake_worker.py` |
-| 2.2 Splitter + join tree | Done | A 4-segment job ran 9 tasks (1 execute, 4 prove, 3 join, 1 finalize). Joins start as soon as two neighbouring receipts exist. `pytest` checks the tree for N = 1..64 |
-| 2.3 `place()` with 3 modes + logged reasons | Done | 12 unit tests pass (never downgrades). Live run: high → private, medium → confidential, low → public, each with its reason in `event` |
-| 2.4 Leases, heartbeats, retries | Done, partly re-verified | A worker killed mid-prove had its task requeued (`requeued prove … (attempt 2)`). See "What's left" |
-| 2.5 Per-job AES-256-GCM keys | Done | After a high job: 0 task rows in SQLite contain a key, `KEYS jobkey:*` is empty, and storage keeps only `receipt.bin` and `journal.bin` |
-| 2.6 Metering + `vc` CLI | Done | `vc cost` on the high job: 53.2 s proof time, 29.2 worker-seconds, USD 0.00137 / PKR 0.38, split by pool and by task kind |
-| Handoff doc | Done | `docs/control-plane.md` (endpoints, Redis keys, object keys, contracts) |
-| Model numbers for the report | Done | `docs/models.md` |
+| 2.0 Fraud model (Kaggle, logistic regression, 2^16 fixed point) | Done | Fraud recall 0.918, precision 0.059; fixed point matches sklearn on **100%** of 56,962 test rows. `guests/fraud/weights.json`, `test_transactions.json` (98 fraud + 400 normal) |
+| 2.0 Safety classifier (deepset/prompt-injections) | Done | Injection precision 0.978, recall 0.733; fixed-point agreement **100%**. `guests/agent_safety/weights.json`, `test_strings.json`. See `docs/models.md` |
+| 2.1 API + SQLite + fake worker | Done | `control/main.py`, `control/db.py` (`job`, `task`, `worker`, `event`), `control/fake_worker.py` |
+| 2.2 Splitter + join tree | Done, **with the real worker** | Real job: 1 execute, 2 prove, 1 join, 1 finalize. Dev mode: 4 and 9 segment jobs. Tree unit-tested for N = 1..64 |
+| 2.3 `place()`, 3 modes, logged reasons | Done | 12 unit tests (never downgrades); every placement reason is logged in `event` |
+| 2.4 Leases, heartbeats, retries | Done, re-test pending | A worker killed mid-prove had its task requeued (attempt 2). See section 3 |
+| 2.5 Per-job AES-256-GCM keys | Done, **with the real worker** | vc-worker decrypted the input and segments with the control plane's key. Afterwards: no key in SQLite, `jobkey:*` empty, only `receipt.bin` and `journal.bin` left |
+| 2.6 Metering + `vc` CLI | Done | Real job: 646 s proof time, USD 0.0303 / PKR 8.43, split by task kind |
 
-### Changes from the guide and the plan (please note)
+### Integration with Part 1 (Dec 12, on the laptop, WSL2 Ubuntu)
+
+Setup: control plane + Redis + `vc-worker` in WSL, sharing one blob folder. The toolchain is RISC Zero 3.1.0, the same versions as `worker/Dockerfile`.
+
+| Run | Job | Result |
+| --- | --- | --- |
+| Dev mode | hash_loop, 400 loops, **high** → private | 4 segments: 4 prove, 3 join, finalize. vc-verify VALID; hash `d2115d6a…` equals Talha's Task 2 |
+| Dev mode | agent_safety_check, **high** → private | 9 segments, journal `approve: true`. The action, policy and model hashes **equal `demo/common/canonical.py`** |
+| Dev mode | hash_loop, 100 loops, **low** → public (no key) | 1 segment, VALID |
+| **Real** | hash_loop, 200 loops, **high** → private | 2 segments. Prove 349.8 s + 262.3 s, join 33.8 s, finalize < 0.1 s, total **647 s**. Real succinct receipt 223,382 B, **vc-verify VALID** (`dev_mode_verifier: false`) |
+
+The real proves took 262–350 s per segment, against Talha's 113 s. The laptop was not idle during this run. Proper numbers come from the cloud VMs.
+
+### Changes made to fit Part 1 (all in this branch)
 
 | Change | Why |
 | --- | --- |
-| **SeaweedFS** replaces MinIO (S3 API on port 8333, file browser on 8888) | MinIO's official image was removed from Docker Hub. The code is plain boto3 S3, so a GCS bucket can still replace it |
-| Bucket is **`vc-jobs`**, not `vc` | S3 bucket names need 3+ characters; SeaweedFS rejects `vc` |
-| API runs on **port 8001** on the dev laptop | Port 8000 is used by another project there. Set `api_url` accordingly |
-| Safety classifier hashes with **FNV-1a 32**, not sklearn's `HashingVectorizer` | This was the plan's own fallback, adopted up front so Rust and Python can never disagree |
-| The execute task now carries **`segment_po2`** | The plan's contract 2 had no way to tell the worker the segment size. The field is extra, so nothing else changes |
-| Keys are never stored in SQLite; Redis runs with persistence off | So the per-job key exists only in memory and in the Redis message |
+| **Contract additions 5–8 accepted**: finalize gets `input_key` = root receipt; `segment_po2` on execute (default 19); input blobs use the segment encryption format; safety journal layout | Talha's proposals; they are sensible and were needed |
+| Every job **outside the public pool** gets an AES key | vc-worker refuses a private/confidential task without a key. Low jobs upgraded by `place()`, and `all_private` mode, would otherwise fail |
+| `blob_backend: local` (shared folder = the worker's `BLOB_DIR`), S3 still selectable | vc-worker only has a local-folder store today |
+| `policy.json` in the guest's format (`policy_version`, `max_amount_pkr` 20000, `allowed_recipients` [ACC-2042, ACC-3003], `allowed_action_types` [transfer]) | The guest rejects any other fields |
+| `expected_seconds`: prove 150 s, join 25 s (leases are 3x) | From Talha's real laptop numbers; 60 s would have requeued every real prove |
+| SQLite WAL + 30 s busy timeout | Fixed "database is locked" 500 errors on worker callbacks under concurrent requests |
+| `bench/make_inputs.py`: real guest inputs; E3 substitutes `hash_loop` for programs not yet in `programs.json` | E3 previously sent random bytes |
+
+Earlier changes still stand: SeaweedFS instead of MinIO, bucket `vc-jobs`, API on port 8001, FNV-1a word hashing for the classifier.
 
 ---
 
-## 2. What is left
+## 2. For Talha: findings from the integration
 
-### Part 2 (my side)
+1. **Image IDs are not reproducible across machines.** Built here, the image IDs are `hash_loop` `5a8e6235…` and `agent_safety_check` `2d201d61…`. Yours are `d6bca1e6…` and `9343addf…`. Cause: `.gitignore` excludes `Cargo.lock`, so every machine resolves its own dependency versions. The bank, `vc-verify` and every pool must agree on one ID, so please **commit the `Cargo.lock` files**, or build the ELFs once and ship them in the worker image. For local testing I keep this machine's IDs in an ignored `guests/programs.local.json`; `guests/programs.json` is untouched.
+2. **S3 backend in vc-worker** (the TODO in `src/blob.rs`) is the blocker for the cloud pools. A worker on a GCP VM can't read the laptop's folder. The control plane already speaks S3 (`blob_backend: s3`, SeaweedFS endpoint, bucket `vc-jobs`, path-style).
+3. **The safety guest's model bytes are expensive.** Passing the 18 KB weights file as `Vec<u8>` costs one 4-byte word per byte, which turned the safety job into 9 segments (about 4.5M cycles). When the classifier goes in, pass the weights as `Vec<i32>` (4096 words) and the bias separately, and hash those.
+4. **The injection classifier is still a TODO in the guest.** The weights and rules are ready in `guests/agent_safety/weights.json` (FNV-1a 32 over lowercase `[a-z]+` tokens, `% 4096`, sum of weights + bias ≥ 0 means injection). The expected scores are in `test_strings.json`. Who writes it: decide between us.
+5. **No `fraud_check` guest yet.** E3's three medium jobs need it; until then E3 runs `hash_loop` in its place and says so in the CSV. `guests/fraud/weights.json` uses Q16 weights with the bias at scale 2^32, and `test_transactions.json` gives the expected `fixed` verdict for 498 rows.
+6. The worker and the control plane agree on everything else: queue names, heartbeat, segment and receipt keys, join order (left = earlier segments), encryption format, and `segment_po2` default 19.
 
-- [ ] **E3 dry run** (`bench/e3_dry.py`). The script is written but has not been run yet. It takes about 25 min on fake workers. Expected `secrets_seen_by_untrusted`: 5 / 0 / 0 for all_public / all_private / hybrid.
-- [ ] **Clean rerun of the Spot-preemption test** (Step 8). Last time, an old worker with the same id was still running, so the requeue came from the *lease timeout* instead of *heartbeat expiry*, and the requeued task was not seen finishing. Rerun with only two fresh public workers.
-- [ ] **Put the code in the team repo.** The folder is not a git repository yet. Add `control/vc.db`, `control/train/data/` and `.venv/` to `.gitignore`.
+---
+
+## 3. What is left
+
+### Part 2
+
+- [ ] **E3 dry run** on fake workers (about 25 min) for the placement column: expected `secrets_seen_by_untrusted` 5 / 0 / 0 for all_public / all_private / hybrid. A dev-mode run with the real worker is also possible now (`--workers dev`).
+- [ ] **Clean re-run of the preemption test** with the real worker: kill `vc-worker` mid-prove and watch the task requeue on heartbeat expiry and finish on a second worker.
+- [ ] Push `part2-control-plane` and open a PR into `main` (Eisha).
 - [ ] Check the deepset/prompt-injections licence before anything is published.
-- [ ] Real E3 run on the real pools (→ `bench/results/e3.csv`), with Part 3.
-- [ ] Report chapters: architecture, scheduler, results (Day 7).
+- [ ] Real E3 on the cloud pools (→ `bench/results/e3.csv`).
+- [ ] Report chapters: architecture, scheduler, results.
 
-### Known limits to state in the report
+### Part 1 / Part 3 (from section 2)
 
-- A worker killed between popping a task and its first busy heartbeat leaves that task queued forever. The real worker closes this gap by heartbeating *before* it pops (see 3.2).
-- The control plane does not check `program` against `programs.json`. An unknown program fails on the worker and is retried 3 times.
-- No auth on the API or Redis. They are reachable only over Tailscale.
+- [ ] Reproducible image IDs (commit `Cargo.lock`).
+- [ ] S3 backend in vc-worker.
+- [ ] Injection classifier in `agent_safety_check`, then fill DemoBank's certified model hash.
+- [ ] `fraud_check` guest.
+- [ ] Cloud pools, autoscaler (`POST /events` with `kind: scaling`), dashboard on `control/vc.db`.
+
+### Known limits for the report
+
+- A worker killed between popping a task and its first busy heartbeat leaves the task queued until someone notices. vc-worker could heartbeat as busy before it pops.
+- The control plane does not check `program` against `programs.json`; an unknown program fails on the worker and is retried 3 times.
+- A worker that holds a key sees the secret: a prove task decrypts its segment, which contains guest memory. This is why a job never leaves its pool.
+- No auth on the API or Redis. Reachable only on the laptop or over Tailscale.
 
 ---
 
-## 3. Instructions for Talha: integrating Part 1 with the control plane
+## 4. How to run the integration (laptop, WSL2 Ubuntu)
 
-### 3.1 Run my stack locally (about 5 minutes)
-
-From the `verifiable-cloud/` folder, with Python 3.11+ and Docker:
+One-time setup:
 
 ```bash
-python -m venv .venv && .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
-pip install fastapi "uvicorn[standard]" sqlmodel redis boto3 cryptography httpx pyyaml pytest
-docker compose -f control/dev-compose.yml up -d           # Redis :6379, SeaweedFS S3 :8333, browser :8888
-uvicorn control.main:app --host 0.0.0.0 --port 8001       # Swagger: http://localhost:8001/docs
-pytest control/tests                                      # 13 tests
+sudo apt install -y build-essential pkg-config libssl-dev python3-venv redis-server
+sudo systemctl disable --now redis-server          # we run our own, without persistence
+curl -L https://risczero.com/install | bash && rzup install cargo-risczero 3.1.0 && rzup install r0vm 3.1.0
+(cd worker && cargo build --release --bins)       # about 35 min the first time
+worker/scripts/make_programs_json.sh && cp guests/programs.json guests/programs.local.json && git checkout guests/programs.json
+python3 -m venv .venv && .venv/bin/pip install fastapi "uvicorn[standard]" sqlmodel redis boto3 cryptography httpx pyyaml pytest
+.venv/bin/python bench/make_inputs.py
 ```
 
-If port 8000 is free on your machine you can use it, but then change `api_url` in `control/config.yaml`.
-
-Smoke test with fake workers (each in its own terminal):
+Each session:
 
 ```bash
-python -m control.fake_worker --pool public --id pub-1 --segments 4
-python -m control.cli submit --program hash_loop --input control/config.yaml --sensitivity low --wait
+redis-server --save "" --appendonly no --daemonize yes
+.venv/bin/python -m uvicorn control.main:app --host 127.0.0.1 --port 8001 &
+CONTROL_URL=http://127.0.0.1:8001 BLOB_DIR=$PWD/blobs PROGRAMS_JSON=$PWD/guests/programs.local.json \
+  RISC0_DEV_MODE=1 worker/target/release/vc-worker --pool private --id priv-1 &     # drop RISC0_DEV_MODE for real proofs
+.venv/bin/python -m control.cli submit --program hash_loop --input bench/inputs/hash_loop.bin --sensitivity high --wait
+.venv/bin/python -m control.cli receipt <job_id>
+worker/target/release/vc-verify <job_id>.receipt.bin --program hash_loop --programs guests/programs.local.json
 ```
 
-The fake worker in `control/fake_worker.py` is the **reference implementation** of everything your Rust worker must do. Only its "proofs" are fake (SHA-256). Read it first: it is about 80 lines.
-
-S3 login: endpoint `http://<host>:8333`, access key `vcadmin`, secret `vcadmin-secret`, region `us-east-1`, bucket `vc-jobs`, path-style addressing.
-
-### 3.2 What `vc-worker --pool <name>` must do
-
-**Loop**
-
-1. Set the heartbeat `worker:<id>` = `{"worker_id","pool","state":"idle","task_id":null}` with `EX 15`, and refresh it every 5 s.
-2. `BLPOP q:<pool>` (only your own pool). **As soon as you pop a task**, set the heartbeat to `state: "busy", task_id: <id>`. Better still, mark yourself busy *before* the pop, to close the known gap in section 2.
-3. Run the task, then `POST {api_url}/tasks/{task_id}/done` (contract 3) with `status: "ok"` or `"error"` plus an `error` string. Errors are retried up to 3 times, so never swallow them.
-4. Go back to idle. On SIGTERM, finish the current task, report it, and exit.
-
-**Task kinds.** All object keys come in the message; never build them yourself, **except the segment keys**:
-
-| kind | Read | Do | Write | Report |
-| --- | --- | --- | --- | --- |
-| execute | `input_key` (decrypt if `enc_key_b64` is present) | Run the guest with the executor, segment size `2^segment_po2` | Segments to **`jobs/<job_id>/seg/<i>.bin`** for i = 0..N-1 (encrypted if a key is present); the journal (plain) to `output_key` | `segments: N`, `cycles` (**required**) |
-| prove | `segment_key` (decrypt if needed) | `prove_segment` + `lift` | Succinct receipt to `output_key` | — |
-| join | `left_key`, `right_key` (left covers the lower segments) | `join(left, right)` | Joined receipt to `output_key` | — |
-| finalize | Root receipt from `left_key`, journal from `input_key` | Wrap into a full `Receipt`, `verify(image_id)` | Final receipt to `output_key` | — |
-
-**Encryption format** (when `enc_key_b64` is present, i.e. high and medium jobs): base64-decode the key to get 32 bytes for AES-256-GCM. A blob is `12-byte random nonce || ciphertext || 16-byte tag`, with no associated data. In Rust, the `aes-gcm` crate's `Aes256Gcm::encrypt(nonce, plaintext)` returns exactly `ciphertext||tag`, so prepend the nonce. The input and the segments are encrypted; receipts and the journal are not. Never log or persist the key.
-
-**Idempotency:** a task may run twice after a requeue. Overwrite outputs; the control plane ignores the second result.
-
-### 3.3 Guest inputs from Part 2
-
-**Fraud guest** (`guests/fraud/weights.json`)
-
-- Features: V1..V28, Amount (29 values). Each feature is `x_i = round(x * 2^16)` as i64 (already done in `test_transactions.json`).
-- `fraud = (Σ weights[i] * x_i) + bias_s2 >= 0`. Use i128, or check that the i64 range is enough for your batch (the products are about 2^32 scale).
-- Acceptance: on `test_transactions.json`, your verdict must equal the `fixed` field on all 498 rows.
-
-**Safety guest** (`guests/agent_safety/weights.json`, `policy.json`)
-
-- Tokenizer: lowercase, split on any char not in `a-z`, drop empty tokens.
-- Hash: FNV-1a 32-bit over the UTF-8 bytes (offset `0x811C9DC5`, prime `0x01000193`, wrapping mul), then `% 4096`.
-- `score = Σ weights[bucket] over every token (repeats count) + bias_s`; injection if `score >= 0`.
-- Acceptance: the `score` values in `test_strings.json` must match exactly (−144211, 14027, 93208, −142997).
-- Policy: `allowed_types ["transfer"]`, `max_amount_pkr 20000`, allow-list `ACC-1001 → [ACC-2042, ACC-3003]`. Tell me if you change these and I'll update the file.
-
-### 3.4 What I need from you
-
-1. **`programs.json`** (`name`, ELF path, image ID) for `hash_loop`, `fraud_check`, `agent_safety_check`. These are the `program` names the control plane, the CLI and E3 already use.
-2. **The input format for each program**, i.e. the bytes a user passes to `vc submit --input`. For example, is `agent_safety_check` given an `action.json` plus the page text in one file? I'll add sample input files to `bench/` so E3 sends realistic jobs instead of random bytes.
-3. **Real numbers** (proof time per segment, peak RAM). I'll put them in `expected_seconds` in `config.yaml`, which sets the lease length: currently prove = 60 s, so the lease is 180 s.
-
-### 3.5 Integration day checklist
-
-- [ ] Workers reach the laptop over Tailscale: set `api_url`, Redis (`redis://<laptop-ts-ip>:6379/0`) and S3 (`http://<laptop-ts-ip>:8333`) in the worker config. Or point my `config.yaml` at the shared stack instead; nothing else changes.
-- [ ] Run `vc-worker --pool private` on the laptop next to the API and prove one `hash_loop` low job in dev mode (`RISC0_DEV_MODE=1`), then one high job (encrypted path).
-- [ ] Confirm that `GET /jobs/<id>/receipt` → `vc-verify` says valid.
-- [ ] Then real proving, then the cloud pools: a confidential VM with `--pool confidential` and the Spot MIG with `--pool public`.
-- [ ] Autoscaler: pending public work = `LLEN q:public` + `task` rows with `status='running' AND pool='public'`. Post every resize to `POST /events` with `{"kind":"scaling","message":..., "data":{"pool","queue","old_size","new_size"}}`.
-- [ ] Dashboard: read the `job`, `task`, `worker` and `event` tables in `control/vc.db`. The placement reasons are in `event.message` where `kind='placement'`.
-- [ ] Check that the hourly rates in `config.yaml` (private 0.169, confidential 0.2027, public Spot 0.035 USD/h) match the machine types actually created.
-- [ ] Rerun `bench/e3_dry.py` on the real pools and save the result as `bench/results/e3.csv`.
+Interfaces (endpoints, Redis keys, object keys, contracts): `docs/control-plane.md`.
