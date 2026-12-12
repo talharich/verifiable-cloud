@@ -19,6 +19,7 @@ nothing here blocks the local private-pool demo unless it says so.
 | 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it |
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time |
+| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold |
 
 ---
 
@@ -164,6 +165,18 @@ nothing here blocks the local private-pool demo unless it says so.
 - **Part 3 workaround:** the autoscaler puts the real decision time in `data.decided_at`; the
   dashboard shows that as the time and keeps the receive time as `received_ts`.
 - **Smallest fix:** optional `ts: float | None` in `EventIn`, used when given.
+
+### 13. Demo timing: real proving is far slower than the demo script assumes (Part 1)
+
+- **Measured** (REAL proof, job `j_b5944b18`, 2026-12-12, laptop, private pool, 1 worker,
+  `hash_loop` 400 loops = 4 segments at po2 19): prove 136.1 / 136.8 / 136.9 / 137.3 s per segment,
+  joins ~20 s each, 607 s in total. Receipt verified VALID with dev mode off.
+- The private pool can run only **1 worker** on the laptop (a prove peaks at ~4.5 GB; Docker has
+  9.7 GB), so segments can't run in parallel there.
+- **Effect:** the demo script's "safety check under a minute on the private pool" can't hold: even a
+  1-segment job at po2 19 is ~136 s for the prove alone.
+- **Options:** size the safety check to 1 segment at a smaller po2; use pre-generated receipts for
+  the live demo (verified on stage with vc-verify); or present the latency honestly.
 
 ---
 
