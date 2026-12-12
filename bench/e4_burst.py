@@ -7,6 +7,9 @@ Each run starts with vc-public at 0 VMs, submits the burst (hash_loop, sensitivi
 samples every 2 s: queue depth per pool, live/busy public workers, VMs requested (MIG target size)
 and jobs finished, until every job is done AND the pool is back to 0 VMs (or --timeout).
 The LIVE autoscaler must be running (infra/up.sh): this measures what it does.
+The scheduler is set to all_public for the run (hybrid would upgrade a 20-job public queue to idle
+private workers) and back to hybrid at the end. A run is written only if every finished job's
+receipt verifies with vc-verify (dev mode off), so dev-mode (fake) runs never become results.
 
 Output (raw rows; graphs come from bench/plot.py):
   bench/results/e4_burst_samples.csv  one row per 2 s sample
@@ -23,12 +26,13 @@ import time
 import httpx
 
 from bench_common import (CFG, RESULTS, Status, append_rows, autoscaler_running, get_redis, hashloop_input, heartbeats,
-                          mig_target, now_iso, queue_depths_safe, refuse_stub, require_api, status_of, submit, DONE, FAILED, job)
+                          mig_target, now_iso, queue_depths_safe, refuse_stub, require_api, set_mode, status_of, submit, verify_receipt,
+                          DONE, FAILED, job)
 
 SAMPLE_COLS = ["date", "region", "machine_type", "worker_kind", "run", "t_s", "q_public", "q_confidential", "q_private",
                "workers_public", "busy_public", "vms_requested_public", "jobs_done", "jobs_total"]
 SUMMARY_COLS = ["date", "region", "machine_type", "worker_kind", "run", "jobs", "loops", "segment_po2",
-                "first_public_worker_s", "all_done_s", "back_to_zero_s", "jobs_failed"]
+                "first_public_worker_s", "all_done_s", "back_to_zero_s", "jobs_failed", "receipts_valid"]
 
 
 class MigWatcher(threading.Thread):
@@ -82,6 +86,7 @@ def main() -> int:
         return 1
 
     r = get_redis(CFG)
+    set_mode(http, "all_public")
     mig = MigWatcher()
     mig.start()
     for run in range(1, a.runs + 1):
@@ -126,13 +131,19 @@ def main() -> int:
             st.update(f"jobs {len(finished)}/{len(jids)} | queue {q['public']} | workers {len(pub)} ({busy} busy) | VMs {mig.value}")
             time.sleep(2)
         st.done(f"run {run}: first worker {first_worker} s, all done {all_done} s, back to zero {back_zero} s")
+        checks = [verify_receipt(http, jid, "hash_loop") for jid, s in finished.items() if s in DONE]
+        n_valid = sum(v for v, _ in checks)
+        if n_valid != len(checks):
+            print(f"run {run}: only {n_valid}/{len(checks)} receipts verify ({checks[:1]}): run NOT written")
+            continue
         append_rows(RESULTS / "e4_burst_samples.csv", SAMPLE_COLS, rows)
         append_rows(RESULTS / "e4_burst_summary.csv", SUMMARY_COLS, [{
             "date": now_iso(), "region": CFG["REGION"], "machine_type": CFG["PUBLIC_MACHINE"], "worker_kind": kind or "real",
             "run": run, "jobs": a.jobs, "loops": a.loops, "segment_po2": a.po2, "first_public_worker_s": first_worker,
             "all_done_s": all_done, "back_to_zero_s": back_zero,
-            "jobs_failed": sum(1 for s in finished.values() if s in FAILED)}])
+            "jobs_failed": sum(1 for s in finished.values() if s in FAILED), "receipts_valid": n_valid}])
     mig.stop = True
+    set_mode(http, "hybrid")
     print("rows in bench/results/e4_burst_*.csv; graphs: .venv/bin/python bench/plot.py")
     return 0
 

@@ -7,9 +7,11 @@
 - Before each config: resize vc-public to N and wait until N real public workers are idle.
 - Submits the job via POST /jobs (sensitivity low -> public pool), polls GET /jobs/{id} until done,
   reads GET /jobs/{id}/cost. Raw rows -> bench/results/e1_scaling.csv. Resizes to 0 at the end.
-- Needs: the control API up, REAL worker image, autoscaler STOPPED (it would resize the pool),
-  and the scheduler in all_public mode or no idle private/confidential workers (hybrid mode may
-  upgrade low jobs to an idle safer pool, which would mix pools into this experiment).
+- Needs: the control API up, REAL worker image, autoscaler STOPPED (it would resize the pool).
+- Sets the scheduler to all_public for the run (POST /admin/mode/all_public) and back to hybrid
+  at the end, so low jobs can't be upgraded to idle private workers mid-experiment.
+- A row is written only if the job's final receipt verifies with vc-verify (dev mode off): a
+  dev-mode (fake) proof can never become a result.
 Rough time: with ~2 min per segment, 1 worker is about an hour per run. Leave it running (nohup).
 """
 from __future__ import annotations
@@ -21,11 +23,11 @@ import time
 import httpx
 
 from bench_common import (CFG, RESULTS, Status, append_rows, autoscaler_running, first, get_redis, hashloop_input,
-                          heartbeats, job_cost, now_iso, refuse_stub, require_api, resize_public, status_of, submit,
-                          wait_jobs)
+                          heartbeats, job_cost, now_iso, refuse_stub, require_api, resize_public, set_mode, status_of,
+                          submit, verify_receipt, wait_jobs)
 
 COLUMNS = ["date", "region", "machine_type", "worker_kind", "workers", "run", "job_id", "program", "loops",
-           "segment_po2", "segments", "status", "wall_s", "proof_s", "cost_usd"]
+           "segment_po2", "segments", "pool", "status", "receipt", "wall_s", "proof_s", "cost_usd"]
 OUT = RESULTS / "e1_scaling.csv"
 
 
@@ -58,16 +60,13 @@ def main() -> int:
     if autoscaler_running():
         sys.exit("STOP: the autoscaler is running and would resize the pool under this test. Stop it first.")
     refuse_stub("public")
-    priv = [h for h in heartbeats(get_redis(CFG)) if h.get("pool") in ("private", "confidential")]
-    if priv:
-        print(f"NOTE: {len(priv)} private/confidential worker(s) alive. Use the scheduler's all_public mode, "
-              "or hybrid placement may move these low jobs to them.")
     est = max(a.workers) * float(CFG.get("EST_PUBLIC_USD_PER_HOUR") or 0.08)
     print(f"E1 will run up to {max(a.workers)} x {CFG['PUBLIC_MACHINE']} Spot VMs (about ${est:.2f}/hour at the top config, estimate) "
           f"for {len(a.workers)} configs x {a.runs} runs.")
     if not a.yes and input("Go? [y/N] ").strip().lower() not in ("y", "yes"):
         return 1
 
+    set_mode(http, "all_public")
     try:
         for n in a.workers:
             resize_public(n)
@@ -80,12 +79,16 @@ def main() -> int:
                 fin = wait_jobs(http, [jid], a.job_timeout, f"{n} workers run {run}: ")
                 j = fin.get(jid, {"status": "timeout"})
                 c = job_cost(http, jid)
+                valid, kind = verify_receipt(http, jid, "hash_loop") if status_of(j) == "done" else (False, "no receipt")
+                if status_of(j) == "done" and not valid:
+                    print(f"  receipt did not verify ({kind}): row NOT written")
+                    continue
                 row = {
                     "date": now_iso(), "region": CFG["REGION"], "machine_type": CFG["PUBLIC_MACHINE"],
                     "worker_kind": "real", "workers": n, "run": run, "job_id": jid, "program": "hash_loop",
                     "loops": a.loops, "segment_po2": a.po2,
-                    "segments": first(j, "segments", "segments_total", "num_segments"),
-                    "status": status_of(j) or "timeout",
+                    "segments": first(j, "n_segments", "segments"), "pool": j.get("pool"),
+                    "status": status_of(j) or "timeout", "receipt": f"VALID {kind}" if valid else "none",
                     "wall_s": round(j["_wall_done"] - t0, 2) if "_wall_done" in j else None,
                     "proof_s": first(c, "proof_time_s", "proof_s", "proof_time") or first(j, "proof_time_s", "proof_s"),
                     "cost_usd": first(c, "cost_usd", "cost", "total_cost"),
@@ -93,6 +96,7 @@ def main() -> int:
                 append_rows(OUT, COLUMNS, [row])
                 print(f"  -> {row['status']}, wall {row['wall_s']} s, proof {row['proof_s']} s, cost {row['cost_usd']}")
     finally:
+        set_mode(http, "hybrid")
         print("resizing vc-public to 0")
         resize_public(0)
     print(f"rows in {OUT.relative_to(RESULTS.parent.parent)}; graphs: .venv/bin/python bench/plot.py")

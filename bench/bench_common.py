@@ -158,3 +158,45 @@ def queue_depths_safe(r) -> dict[str, int | None]:
         return queue_depths(r)
     except Exception:
         return {p: None for p in POOLS}
+
+
+# ---------------------------------------------------------------- Part 2 API extras
+
+def set_mode(http, mode: str) -> None:
+    """POST /admin/mode/{mode} (Eisha's control plane): hybrid | all_public | all_private."""
+    r = http.post(f"{API}/admin/mode/{mode}", timeout=10)
+    r.raise_for_status()
+    print(f"scheduler mode -> {mode}")
+
+
+def verify_receipt(http, jid: str, program: str) -> tuple[bool, str]:
+    """Fetch the job's final receipt and check it with vc-verify, dev mode OFF.
+    A dev-mode (fake) receipt is INVALID here, so no fake proof can produce a bench row."""
+    import base64
+    import os
+    import tempfile
+
+    sys.path.insert(0, str(REPO / "dashboard"))
+    import data as dash  # vc-verify path + programs.json the worker image was built with
+
+    vc = dash.vc_verify_path()
+    if not vc:
+        return False, "vc-verify not available (infra/extract_verifier.sh)"
+    r = http.get(f"{API}/jobs/{jid}/receipt", timeout=30)
+    if r.status_code != 200:
+        return False, f"no receipt (HTTP {r.status_code})"
+    with tempfile.NamedTemporaryFile(suffix=".receipt", delete=False) as f:
+        f.write(base64.b64decode(r.json()["receipt_b64"]))
+    env = {k: v for k, v in os.environ.items() if k != "RISC0_DEV_MODE"}
+    try:
+        p = subprocess.run([str(vc), f.name, "--program", program, "--programs", str(dash.programs_json()), "--json"],
+                           capture_output=True, text=True, timeout=120, env=env)
+    finally:
+        os.unlink(f.name)
+    import json as _json
+
+    try:
+        out = _json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return False, (p.stderr or "vc-verify gave no output").strip()[-200:]
+    return bool(out.get("valid")), out.get("receipt_kind") or out.get("error", "")
