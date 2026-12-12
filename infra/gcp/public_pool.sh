@@ -25,7 +25,7 @@ cmd_up() {
   echo "== creating instance template $tpl ($PUBLIC_MACHINE, Spot, image $WORKER_IMAGE)"
   gc compute instance-templates create "$tpl" \
     --machine-type="$PUBLIC_MACHINE" \
-    --provisioning-model=SPOT --instance-termination-action=DELETE \
+    --provisioning-model=SPOT --instance-termination-action=STOP \
     --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
     --boot-disk-size=20GB --boot-disk-type=pd-balanced \
     --no-service-account --no-scopes \
