@@ -25,6 +25,12 @@ st.caption("Distributed zero-knowledge proof engine: private, confidential and p
            "Worker ids starting with `stub-` are plumbing-test workers that prove nothing.")
 
 
+def local_time(ts: pd.Series) -> pd.Series:
+    """Unix seconds -> this machine's local time (naive, so charts and tables show local clock)."""
+    tz = time.strftime("%z")
+    return pd.to_datetime(ts, unit="s", utc=True).dt.tz_convert(f"{tz[:3]}:{tz[3:]}").dt.tz_localize(None)
+
+
 def waiting(src: data.Source) -> None:
     st.info(src.waiting)
 
@@ -51,7 +57,7 @@ def live_panel() -> None:
     rec = data.pool_samples(window)
     if rec.ok:
         df = pd.DataFrame(rec.data)
-        df["time"] = pd.to_datetime(df["ts"], unit="s")
+        df["time"] = local_time(df["ts"])
         long = pd.concat([
             df.assign(series="workers (heartbeats)", value=df["workers_alive"]),
             df.assign(series="VMs requested", value=df["target_size"]),
@@ -60,7 +66,7 @@ def live_panel() -> None:
         src_note = "recorded by the autoscaler every 10 s" + (" (DRY-RUN: VM sizes are simulated)" if df["dry_run"].iloc[-1] else "")
     else:
         df = pd.DataFrame(st.session_state.live)
-        df["time"] = pd.to_datetime(df["ts"], unit="s")
+        df["time"] = local_time(df["ts"])
         long = pd.concat([
             pd.DataFrame({"time": df["time"], "pool": p, "series": s_name, "value": df[f"{k}_{p}"]})
             for p in data.POOLS for k, s_name in (("w", "workers (heartbeats)"), ("q", "queue depth"))
@@ -114,7 +120,10 @@ def side_panels() -> None:
         if e.ok:
             df = pd.DataFrame(e.data)
             if "ts" in df.columns:
-                df.insert(0, "time", pd.to_datetime(df["ts"], unit="s").dt.strftime("%H:%M:%S"))
+                df.insert(0, "time", local_time(df["ts"]).dt.strftime("%H:%M:%S"))
+            for c in ("queue_depth", "old_size", "new_size"):
+                if c in df.columns:
+                    df[c] = df[c].astype("Int64")
             keep = [c for c in ("time", "pool", "kind", "queue_depth", "old_size", "new_size", "reason") if c in df.columns]
             st.dataframe(df[keep or df.columns], hide_index=True, width="stretch", height=260)
         else:
@@ -130,7 +139,7 @@ def side_panels() -> None:
         b = data.bank_decisions()
         if b.ok:
             df = pd.DataFrame(b.data)
-            df.insert(0, "time", pd.to_datetime(df.pop("at"), unit="s").dt.strftime("%H:%M:%S"))
+            df.insert(0, "time", local_time(df.pop("at")).dt.strftime("%H:%M:%S"))
             df["result"] = df.pop("accepted").map({1: "ACCEPTED", 0: "REFUSED"})
             df["action_hash"] = df["action_hash"].fillna("").str[:12]
             st.dataframe(df[["time", "result", "http_status", "reason", "from_acc", "to_acc", "amount_pkr", "nonce", "action_hash"]],
