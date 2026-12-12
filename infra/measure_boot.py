@@ -30,7 +30,7 @@ COLUMNS = ["date", "region", "machine_type", "image_tag", "worker_kind", "second
 
 def mig_instances(cfg) -> list[tuple[str, str]]:
     p = gcloud(["compute", "instance-groups", "managed", "list-instances", MIG, f"--zone={cfg['ZONE']}",
-                "--format=value(name.basename(),status)"], cfg, check=False)
+                "--format=value(name.basename(),instanceStatus)"], cfg, check=False)
     rows = []
     for line in (p.stdout or "").splitlines():
         parts = line.split()

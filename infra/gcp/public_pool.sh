@@ -61,7 +61,7 @@ cmd_status() {
   if ! mig_exists; then echo "$MIG: not created (run: public_pool.sh up)"; return; fi
   echo "$MIG: target size $(target_size) (max $PUBLIC_MAX_WORKERS), template $(gc compute instance-groups managed describe "$MIG" --zone="$ZONE" --format='value(instanceTemplate.basename())')"
   gc compute instance-groups managed list-instances "$MIG" --zone="$ZONE" \
-    --format='table(name.basename():label=VM,status:label=STATE,currentAction:label=ACTION)'
+    --format='table(name.basename():label=VM,instanceStatus:label=STATE,currentAction:label=ACTION)'
 }
 
 cmd_down() {

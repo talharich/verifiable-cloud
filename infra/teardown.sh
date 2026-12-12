@@ -18,9 +18,9 @@ echo "== deleting every vc-* VM"
 while read -r name zone; do
   [[ -n "$name" ]] || continue
   echo "   $name ($zone)"; gc compute instances delete "$name" --zone="$zone" >/dev/null
-done < <(gc compute instances list --filter="name~'^vc-'" --format='value(name,zone.basename())')
+done < <(gc compute instances list --filter="name~'^vc-'" --format='value(name,zone.basename())' 2>/dev/null)
 
-for t in $(gc compute instance-templates list --filter="name~'^vc-'" --format='value(name)'); do
+for t in $(gc compute instance-templates list --filter="name~'^vc-'" --format='value(name)' 2>/dev/null); do
   echo "== deleting template $t"; gc compute instance-templates delete "$t" >/dev/null
 done
 
