@@ -2,7 +2,7 @@
 
 Usage: python bench/e3_dry.py [--workers fake|dev|real] [--runs 3] [--out bench/results/e3_dry.csv]
 
-Inputs are real guest inputs from bench/inputs/<program>.bin (made by bench/make_inputs.sh), so the
+Inputs are real guest inputs from bench/inputs/<program>.bin (made by bench/make_inputs.py), so the
 same script drives fake workers, vc-worker in dev mode, and real proving. A program missing from
 guests/programs.json (fraud_check, until Part 1 adds it) is replaced by hash_loop, and the CSV says so.
 """
@@ -32,7 +32,7 @@ def load_input(program):
         return open(path, "rb").read()
     if program == "hash_loop":                       # u32 loop count, little-endian (guests/hashloop)
         return (100).to_bytes(4, "little")
-    raise SystemExit(f"missing {path}: run bench/make_inputs.sh first")
+    raise SystemExit(f"missing {path}: run bench/make_inputs.py first")
 
 INPUTS = {p: base64.b64encode(load_input(p)).decode() for p in {p for p, _ in MIX}}
 

@@ -9,3 +9,5 @@ __pycache__/
 control/vc.db*
 control/train/data/
 blobs/
+bench/inputs/
+guests/programs.local.json
