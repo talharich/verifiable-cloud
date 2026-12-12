@@ -79,7 +79,9 @@ class EventSink:
         body = {"kind": "scaling",
                 "message": f"{pool or '-'}: {reason}" + (f" ({old_size} -> {new_size}, queue {queue_depth})"
                                                          if new_size is not None else ""),
-                "data": {"source": source, "decision": kind, "pool": pool, "queue": queue_depth,
+                # decided_at: Eisha's POST /events stamps ts on receipt, so an event re-sent from the
+                # outbox would otherwise carry the flush time, not the decision time.
+                "data": {"source": source, "decision": kind, "decided_at": time.time(), "pool": pool, "queue": queue_depth,
                          "old_size": old_size, "new_size": new_size, "dry_run": bool(dry_run), **details}}
         if self._flush() and self._post(body):
             return

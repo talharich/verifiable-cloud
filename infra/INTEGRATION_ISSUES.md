@@ -16,6 +16,9 @@ nothing here blocks the local private-pool demo unless it says so.
 | 7 | Eisha | minor | no Dockerfile / requirements file in control/ |
 | 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) |
 | 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet |
+| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it |
+| 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand |
+| 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time |
 
 ---
 
@@ -85,6 +88,9 @@ nothing here blocks the local private-pool demo unless it says so.
 - **Part 3 workaround:** the dashboard shows a DEV MODE banner from the running workers' env
   (`docker inspect`), and bench scripts only write a row after the receipt verifies with dev mode
   off. Neither marks old rows.
+- **Seen 2026-12-12:** dev-mode job `j_dfd2d9cb` and real job `j_b5944b18` sit side by side in
+  `job` with nothing telling them apart; once the dev-mode workers were stopped, the banner went
+  away and the fake job looked real on the dashboard.
 - **Smallest fix:** contracts Addition: optional `"dev_mode": true|false` in the task result (Part 1
   sets it from `zk::dev_mode()`), stored by Eisha as `task.dev_mode`, and `job.dev_mode = any(task)`.
 
@@ -124,6 +130,40 @@ nothing here blocks the local private-pool demo unless it says so.
 - No `fraud_check` guest: E3's medium jobs run `hash_loop` instead (`bench/e3_dry.py` says so).
 - `agent_safety_check` doesn't run the injection classifier yet; DemoBank's certified model hash must
   stay empty until it does (weights ready in `guests/agent_safety/weights.json`).
+
+### 10. programs.json unreadable inside the worker image (Part 1): every job fails
+
+- **Found:** first job on `vc-worker:cbdb9ab17a7c` (2026-12-12) failed at execute:
+  `read /opt/vc/guests/programs.json (...): Permission denied (os error 13)`.
+- **Why:** `worker/scripts/make_programs_json.sh` writes to `mktemp` (mode 0600) and `mv`s it into
+  place, so the file keeps 0600. In the image it's owned by root, and `vc-worker` runs as
+  `USER worker` (uid 10001). On a dev laptop the same user builds and runs it, so it never showed.
+  Same on every pool (laptop compose and VMs).
+- **Part 3 workaround (laptop only):** `infra/compose.programs-fix.yml` bind-mounts the copy that
+  `infra/extract_verifier.sh` pulled out of the same image (byte-identical, checked with `cmp`, same
+  image IDs), made world-readable. Use
+  `docker compose -f docker-compose.yml -f compose.programs-fix.yml up -d`. VMs don't have it.
+- **Smallest fix:** `chmod 644 "$GUESTS/programs.json"` after the `mv` in make_programs_json.sh
+  (or `chmod a+r /out/guests/programs.json` in worker/Dockerfile), then build + push one new image
+  (issue 2). Part 3 then deletes the override file.
+
+### 11. No way to cancel a job (Eisha, minor)
+
+- With no public/confidential workers (laptop-only test), a low and a medium job stay `queued`
+  forever. There's no `DELETE /jobs/{id}` or CLI command, so Part 3 cleared the two test jobs by
+  hand: `LREM` from `q:public` / `q:confidential`, and `status='failed'` with a reason in `job`/`task`
+  (written from inside the control-api container; the DB belongs to uid 10001).
+- **Smallest fix:** `POST /jobs/{id}/cancel`: remove its queued tasks from Redis, mark job + tasks
+  `cancelled`, log an event.
+
+### 12. `POST /events` has no timestamp (Eisha, minor)
+
+- `EventIn` is `{kind, message, data}`; `ts` is set when the API receives it. The autoscaler keeps
+  events in a local outbox while the API is down and re-sends them later, so they got the re-send
+  time (seen: two "Redis refused" errors from an earlier run arrived stamped 2026-12-12 23:45).
+- **Part 3 workaround:** the autoscaler puts the real decision time in `data.decided_at`; the
+  dashboard shows that as the time and keeps the receive time as `received_ts`.
+- **Smallest fix:** optional `ts: float | None` in `EventIn`, used when given.
 
 ---
 

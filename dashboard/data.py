@@ -167,6 +167,8 @@ def scaling_events(limit: int = 100) -> Source:
             r.update({k: v for k, v in json.loads(r.pop("data") or "{}").items() if k != "source"})
         except json.JSONDecodeError:
             pass
+        if r.get("decided_at"):  # real decision time (differs from ts when re-sent from the outbox)
+            r["received_ts"], r["ts"] = r.get("ts"), r.pop("decided_at")
     n = infra_events.outbox_size()
     extra = {"outbox": n}
     return Source(True, rows, extra=extra) if rows else Source(False, waiting=WAIT_AUTOSCALER, extra=extra)
