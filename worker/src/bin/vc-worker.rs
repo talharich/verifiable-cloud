@@ -5,6 +5,12 @@
 //! (SET every 5 s, 15 s expiry). SIGTERM/SIGINT: finish the current task, report it,
 //! delete the heartbeat key, exit 0.
 //!
+//! Taking a task (integration issue 8): BLMOVE q:<pool> -> processing:<worker_id>, so the message is
+//! never held only in this process's memory, then the busy heartbeat (with task_id) is written at
+//! once, not at the next 5 s tick. The message is removed from processing:<worker_id> after the
+//! result is reported. At startup the worker puts back on q:<pool> anything a previous run with
+//! the same id left in processing:<worker_id>.
+//!
 //! Env: CONTROL_URL (required), REDIS_URL (default redis://127.0.0.1:6379/),
 //!      BLOB_BACKEND (local|s3) + BLOB_DIR or S3_*, PROGRAMS_JSON, WORKER_ID, RISC0_DEV_MODE.
 //!      See worker/README.md.
@@ -208,6 +214,11 @@ fn report(control: &str, r: &TaskResult) {
     log(format!("  GAVE UP reporting result for {}", r.task_id));
 }
 
+fn write_heartbeat(con: &mut redis::Connection, key: &str, hb: &Heartbeat) -> redis::RedisResult<()> {
+    let body = serde_json::to_string(hb).unwrap();
+    redis::cmd("SET").arg(key).arg(body).arg("EX").arg(15).query::<()>(con)
+}
+
 fn hostname() -> String {
     std::fs::read_to_string("/etc/hostname").map(|s| s.trim().to_string()).unwrap_or_else(|_| "worker".into())
 }
@@ -255,8 +266,8 @@ fn main() -> Result<()> {
             let mut last = std::time::Instant::now() - Duration::from_secs(10);
             while !stop.load(Ordering::Relaxed) {
                 if last.elapsed() >= Duration::from_secs(5) {
-                    let body = serde_json::to_string(&*hb.lock().unwrap()).unwrap();
-                    if let Err(e) = redis::cmd("SET").arg(&key).arg(body).arg("EX").arg(15).query::<()>(&mut hcon) {
+                    let snapshot = hb.lock().unwrap().clone();
+                    if let Err(e) = write_heartbeat(&mut hcon, &key, &snapshot) {
                         eprintln!("heartbeat failed: {e}");
                     }
                     last = std::time::Instant::now();
@@ -268,18 +279,33 @@ fn main() -> Result<()> {
     };
 
     let queue = format!("q:{pool}");
+    let processing = format!("processing:{id}");
+    let hb_key = format!("worker:{id}");
+    // A previous run with this id may have been killed mid-task: give its tasks back to the queue.
+    loop {
+        let back: Option<String> = redis::cmd("LMOVE").arg(&processing).arg(&queue).arg("RIGHT").arg("LEFT").query(&mut con)?;
+        match back {
+            Some(m) => log(format!("requeued a task left in {processing} by an earlier run: {}", m.chars().take(120).collect::<String>())),
+            None => break,
+        }
+    }
     log(format!("vc-worker {id} listening on {queue} (dev_mode={}, blobs={}, control={control})", zk::dev_mode(), worker.blobs.describe()));
     while !shutdown.load(Ordering::Relaxed) {
-        let popped: Option<(String, String)> = match redis::cmd("BLPOP").arg(&queue).arg(2).query(&mut con) {
+        let popped: Option<String> = match redis::cmd("BLMOVE").arg(&queue).arg(&processing).arg("LEFT").arg("RIGHT").arg(2).query(&mut con) {
             Ok(v) => v,
             Err(e) => {
-                log(format!("redis BLPOP error: {e}; retrying"));
+                log(format!("redis BLMOVE error: {e}; retrying"));
                 std::thread::sleep(Duration::from_secs(2));
                 if let Ok(c) = client.get_connection() { con = c; }
                 continue;
             }
         };
-        let Some((_, msg)) = popped else { continue };
+        let Some(msg) = popped else { continue };
+        let done_with_msg = |con: &mut redis::Connection| {
+            if let Err(e) = redis::cmd("LREM").arg(&processing).arg(1).arg(&msg).query::<()>(con) {
+                log(format!("  could not remove the task from {processing}: {e}"));
+            }
+        };
         let task: Task = match serde_json::from_str(&msg) {
             Ok(t) => t,
             Err(e) => {
@@ -289,6 +315,7 @@ fn main() -> Result<()> {
                     report(&control, &TaskResult { task_id: tid, status: "error", worker_id: id.clone(), pool: pool.clone(),
                         started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")), dev_mode: zk::dev_mode() });
                 }
+                done_with_msg(&mut con);
                 continue;
             }
         };
@@ -296,6 +323,10 @@ fn main() -> Result<()> {
             let mut h = hb.lock().unwrap();
             h.state = "busy";
             h.task_id = Some(task.task_id.clone());
+            // Tell the control plane now, not at the next 5 s tick.
+            if let Err(e) = write_heartbeat(&mut con, &hb_key, &h) {
+                log(format!("  busy heartbeat failed: {e}"));
+            }
         }
         log(format!("task {} ({} job {} program {})", task.task_id, task.kind, task.job_id, task.program));
         let started_at = now_secs();
@@ -314,9 +345,11 @@ fn main() -> Result<()> {
             }
         };
         report(&control, &result);
+        done_with_msg(&mut con);
         let mut h = hb.lock().unwrap();
         h.state = "idle";
         h.task_id = None;
+        let _ = write_heartbeat(&mut con, &hb_key, &h);
     }
     log("shutdown requested: no task running, stopping heartbeat");
     shutdown.store(true, Ordering::Relaxed);

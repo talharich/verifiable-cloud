@@ -43,8 +43,9 @@ so a real `prove` can take minutes to stop.
 
 | Key | Type | Who writes | Meaning |
 |---|---|---|---|
-| `q:<pool>` | list | control plane `RPUSH`, worker `BLPOP` (2 s timeout) | Task messages (contract 2), one JSON string per item. |
-| `worker:<id>` | string | worker, `SET ... EX 15` every 5 s | Heartbeat (contract 4): `{"worker_id","pool","state":"idle"|"busy","task_id"}`. Deleted on clean shutdown; otherwise it expires 15 s after the worker dies. |
+| `q:<pool>` | list | control plane `RPUSH`, worker `BLMOVE` (2 s timeout) | Task messages (contract 2), one JSON string per item. |
+| `processing:<id>` | list | worker | The message the worker is working on: `BLMOVE q:<pool> processing:<id> LEFT RIGHT` takes it atomically, `LREM` removes it after the result is reported. At startup the worker moves anything left there (by an earlier run with the same id that was killed) back to the head of `q:<pool>`. A control plane can also requeue `processing:<id>` of a worker whose heartbeat expired (not done yet). |
+| `worker:<id>` | string | worker, `SET ... EX 15` every 5 s | Heartbeat (contract 4): `{"worker_id","pool","state":"idle"|"busy","task_id"}`. Deleted on clean shutdown; otherwise it expires 15 s after the worker dies. Written **at once** when a task is taken (busy + task_id) and when it ends (idle), besides the 5 s tick. |
 
 The worker never touches any other key. A message that is not valid JSON is logged and dropped.
 If it at least contains a `task_id`, an `error` result is reported for it.

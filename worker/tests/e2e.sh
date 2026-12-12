@@ -68,9 +68,21 @@ grep -q "\"$PROGRAM\"" "$PROGRAMS_JSON" || fail "$PROGRAM missing from programs.
 # 1. mock control plane + worker
 python3 -I "$W/tests/mock_control.py" "$PORT" "$MOCK_LOG" > "$RUN_DIR/mock.log" 2>&1 & PIDS+=($!)
 sleep 0.5
+# Issue 8 (dev runs only): a task left in processing:<id> by an earlier, killed run with the same id
+# must be put back on the queue at startup and handled (this one is malformed, so it reports "error").
+LEFTOVER="t_${STAMP}_leftover"
+redis-cli DEL "processing:$WID" >/dev/null
+[[ "$MODE" == dev ]] && redis-cli RPUSH "processing:$WID" "{\"task_id\": \"$LEFTOVER\", \"kind\": \"left over\"}" >/dev/null
 WLOG="$LOGDIR/e2e_${MODE}_worker_$STAMP.log"
 "$W/target/release/vc-worker" --pool "$POOL" --id "$WID" > "$WLOG" 2>&1 & WPID=$!; PIDS+=($WPID)
 sleep 1; kill -0 $WPID 2>/dev/null || { cat "$WLOG"; fail "worker did not start"; }
+
+if [[ "$MODE" == dev ]]; then
+  for i in $(seq 1 20); do grep -q "\"task_id\": \"$LEFTOVER\"" "$MOCK_LOG" && break; sleep 0.5; done
+  grep -q "\"task_id\": \"$LEFTOVER\", \"status\": \"error\"" "$MOCK_LOG" || fail "leftover task in processing:$WID was not requeued and reported"
+  sed -i "/$LEFTOVER/d" "$MOCK_LOG"
+  echo "   startup: leftover task in processing:$WID was requeued and handled"
+fi
 
 # 2. job input + per-job key (non-public pools encrypt segments)
 if [[ -n "$INPUT_FILE" ]]; then
@@ -172,6 +184,9 @@ sys.exit(0 if b[:4] != b'\x00\x00\x00\x00' else 1)
 PY
   echo "   segments at rest are encrypted (AES-256-GCM)"
 fi
+
+[[ "$(redis-cli LLEN "processing:$WID")" == 0 ]] || fail "processing:$WID is not empty after every task was reported"
+echo "   processing:$WID is empty (every taken task was removed after its result)"
 
 # 8. clean shutdown on SIGTERM
 kill -TERM $WPID
