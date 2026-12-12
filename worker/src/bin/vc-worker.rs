@@ -6,7 +6,8 @@
 //! delete the heartbeat key, exit 0.
 //!
 //! Env: CONTROL_URL (required), REDIS_URL (default redis://127.0.0.1:6379/),
-//!      BLOB_DIR, PROGRAMS_JSON, WORKER_ID, RISC0_DEV_MODE. See worker/README.md.
+//!      BLOB_BACKEND (local|s3) + BLOB_DIR or S3_*, PROGRAMS_JSON, WORKER_ID, RISC0_DEV_MODE.
+//!      See worker/README.md.
 //!
 //! Contract additions 5-7 (docs/contracts.md) and worker conventions:
 //! - execute: input blob = raw guest input bytes; encrypted (nonce || AES-256-GCM) whenever
@@ -23,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use vc_worker::blob::{BlobStore, LocalBlobStore};
+use vc_worker::blob::{self, BlobStore};
 use vc_worker::{crypto, now_secs, programs, zk};
 
 /// Contract 2 task message. Unused fields are left out by the control plane.
@@ -80,7 +81,7 @@ struct Outcome {
 struct Worker {
     id: String,
     pool: String,
-    blobs: LocalBlobStore,
+    blobs: Box<dyn BlobStore>,
     programs_json: std::path::PathBuf,
     prover: std::rc::Rc<dyn risc0_zkvm::ProverServer>,
 }
@@ -128,7 +129,7 @@ impl Worker {
         };
         let po2 = t.segment_po2.unwrap_or(DEFAULT_SEGMENT_PO2);
         let job = t.job_id.clone();
-        let blobs = &self.blobs;
+        let blobs = self.blobs.as_ref();
         let summary = zk::execute(&prog.elf, &input, po2, |seg| {
             let k = format!("jobs/{job}/seg/{}.bin", seg.index);
             let bytes = bincode::serialize(&seg)?;
@@ -234,7 +235,7 @@ fn main() -> Result<()> {
     let worker = Worker {
         id: id.clone(),
         pool: pool.clone(),
-        blobs: LocalBlobStore::from_env()?,
+        blobs: blob::from_env()?,
         programs_json: programs::default_path(),
         prover: zk::prover()?,
     };
@@ -265,7 +266,7 @@ fn main() -> Result<()> {
     };
 
     let queue = format!("q:{pool}");
-    log(format!("vc-worker {id} listening on {queue} (dev_mode={}, blobs={}, control={control})", zk::dev_mode(), worker.blobs.root().display()));
+    log(format!("vc-worker {id} listening on {queue} (dev_mode={}, blobs={}, control={control})", zk::dev_mode(), worker.blobs.describe()));
     while !shutdown.load(Ordering::Relaxed) {
         let popped: Option<(String, String)> = match redis::cmd("BLPOP").arg(&queue).arg(2).query(&mut con) {
             Ok(v) => v,

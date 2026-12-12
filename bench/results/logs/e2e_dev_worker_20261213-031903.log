@@ -1,0 +1,24 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797113944.082] vc-worker e2e-dev-worker listening on q:private (dev_mode=true, blobs=s3:http://127.0.0.1:9000/vc-blobs, control=http://127.0.0.1:18080)
+[1797113945.122] task t_20261213-031903_1 (execute job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113945.204]   execute: 4 segments, 2097152 cycles, journal 132 B, encrypted=true
+[1797113945.204]   ok in 0.08s -> jobs/j_e2e_s3_dev_20261213-031903/seg/
+[1797113946.180] task t_20261213-031903_2 (prove job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.188]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/0.bin
+[1797113946.189] task t_20261213-031903_3 (prove job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.195]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/1.bin
+[1797113946.196] task t_20261213-031903_4 (prove job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.202]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/2.bin
+[1797113946.203] task t_20261213-031903_5 (prove job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.209]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/3.bin
+[1797113946.288] task t_20261213-031903_6 (join job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.296]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/0-1.bin
+[1797113946.297] task t_20261213-031903_7 (join job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113946.303]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/2-3.bin
+[1797113947.352] task t_20261213-031903_8 (join job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113947.360]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/rcpt/0-3.bin
+[1797113948.388] task t_20261213-031903_9 (finalize job j_e2e_s3_dev_20261213-031903 program hash_loop)
+[1797113948.396]   finalize: receipt verified against image ID
+[1797113948.396]   ok in 0.01s -> jobs/j_e2e_s3_dev_20261213-031903/receipt.bin
+[1797113950.412] shutdown requested: no task running, stopping heartbeat
+[1797113950.412] vc-worker stopped cleanly

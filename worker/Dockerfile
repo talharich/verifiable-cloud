@@ -5,6 +5,9 @@
 # Run:
 #   docker run --rm -e CONTROL_URL=http://control:8000 -e REDIS_URL=redis://redis:6379/ \
 #     -v /srv/blobs:/blobs vc-worker --pool public
+# With S3/MinIO instead of a shared folder:
+#   docker run --rm -e CONTROL_URL=... -e REDIS_URL=... -e BLOB_BACKEND=s3 -e S3_ENDPOINT=http://minio:9000 \
+#     -e S3_BUCKET=vc-blobs -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... vc-worker --pool public
 #
 # Versions are pinned to the team toolchain: cargo-risczero / r0vm 3.1.0.
 
@@ -32,7 +35,7 @@ RUN cd worker && cargo build --release --bins \
 
 # Collect only what the runtime needs: binaries, programs.json, and the ELFs it points to.
 RUN mkdir -p /out/bin /out/guests \
-    && cp worker/target/release/vc-worker worker/target/release/vc-verify worker/target/release/vc-imageid /out/bin/ \
+    && cp worker/target/release/vc-worker worker/target/release/vc-verify worker/target/release/vc-imageid worker/target/release/vc-blob /out/bin/ \
     && cp guests/programs.json /out/guests/ \
     && chmod a+r /out/guests/programs.json \
     && find guests -path '*/riscv32im-risc0-zkvm-elf/release/*.bin' -type f -exec cp --parents {} /out/ \;

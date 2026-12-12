@@ -1,6 +1,6 @@
 //! Shared code for the verifiable-cloud worker binaries.
 //!
-//! - `blob`: blob storage (local-folder backend; MinIO/S3 backend is a TODO).
+//! - `blob`: blob storage, local folder or S3/MinIO (env BLOB_BACKEND).
 //! - `crypto`: AES-256-GCM segment encryption with the per-job key.
 //! - `programs`: programs.json registry (program name -> ELF path + image ID).
 //! - `zk`: the split -> prove -> lift -> join -> finalize steps on risc0-zkvm 3.1.0.

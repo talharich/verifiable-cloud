@@ -14,6 +14,9 @@
 #   dev  : RISC0_DEV_MODE=1 (fake receipts; tests plumbing only)
 #   real : real proofs (slow; run it with nohup)
 # Env: SKIP_BUILD=1 to skip cargo build.
+#      BLOB_BACKEND=s3 (with S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) runs the
+#      same job against S3/MinIO instead of a local folder; the script itself reads and writes blobs
+#      through vc-blob, so it uses the same backend code as the worker.
 #      PROGRAM=<name in programs.json> (default hash_loop) with INPUT_FILE=<raw guest input> (needed for
 #      any other program; loops is then ignored) and EXPECT=<text vc-verify's output must contain>.
 set -uo pipefail
@@ -34,7 +37,9 @@ export PATH="$HOME/.risc0/bin:$PATH"
 if [[ "$MODE" == dev ]]; then export RISC0_DEV_MODE=1; else unset RISC0_DEV_MODE; fi
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKEND="${BLOB_BACKEND:-local}"
 JOB="j_e2e_${MODE}_${STAMP}"; [[ "$PROGRAM" == hash_loop ]] || JOB="j_e2e_${PROGRAM}_${MODE}_${STAMP}"
+[[ "$BACKEND" == local ]] || JOB="${JOB/j_e2e_/j_e2e_${BACKEND}_}"
 RUN_DIR="$W/.blobs/e2e-$STAMP"; mkdir -p "$RUN_DIR"
 export BLOB_DIR="$RUN_DIR/blobs"
 export PROGRAMS_JSON="$REPO/guests/programs.json"
@@ -48,7 +53,10 @@ fail() { echo "E2E FAIL: $*" >&2; cleanup; exit 1; }
 cleanup() { for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done; }
 trap cleanup EXIT
 
-echo "== e2e $MODE | program $PROGRAM | job $JOB | loops=$LOOPS po2=$PO2 pool=$POOL | blobs $BLOB_DIR"
+BLOBS_DESC="$BLOB_DIR"; [[ "$BACKEND" == local ]] || BLOBS_DESC="$BACKEND ${S3_ENDPOINT:-?}/${S3_BUCKET:-?}"
+echo "== e2e $MODE | program $PROGRAM | job $JOB | loops=$LOOPS po2=$PO2 pool=$POOL | blobs $BLOBS_DESC"
+blob_put() { "$W/target/release/vc-blob" put "$1" "$2" || fail "vc-blob put $1"; }   # blob_put <key> <file>
+blob_get() { "$W/target/release/vc-blob" get "$1" "$2" || fail "vc-blob get $1"; }   # blob_get <key> <file>
 
 # 0. prerequisites
 redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes >/dev/null
@@ -70,14 +78,14 @@ if [[ -n "$INPUT_FILE" ]]; then
 else
   python3 -I -c "import struct,sys; open(sys.argv[1]+'/in.bin','wb').write(struct.pack('<I', int(sys.argv[2])))" "$RUN_DIR" "$LOOPS"
 fi
-mkdir -p "$BLOB_DIR/jobs/$JOB"
 KEY_JSON=""
 if [[ "$POOL" != public ]]; then
   # contract addition 7: high/medium inputs are encrypted with the per-job key, same format as segments
   KEY="$(head -c 32 /dev/urandom | base64 -w0)"; KEY_JSON=", \"enc_key_b64\": \"$KEY\""
-  "$W/target/release/vc-crypt" enc "$KEY" "$RUN_DIR/in.bin" "$BLOB_DIR/jobs/$JOB/input.bin" || fail "encrypt input"
+  "$W/target/release/vc-crypt" enc "$KEY" "$RUN_DIR/in.bin" "$RUN_DIR/in.enc" || fail "encrypt input"
+  blob_put "jobs/$JOB/input.bin" "$RUN_DIR/in.enc"
 else
-  cp "$RUN_DIR/in.bin" "$BLOB_DIR/jobs/$JOB/input.bin"
+  blob_put "jobs/$JOB/input.bin" "$RUN_DIR/in.bin"
 fi
 
 N=0
@@ -140,13 +148,15 @@ T1=$(date +%s.%N)
 echo "   finalize ok -> jobs/$JOB/receipt.bin"
 
 # 7. independent check with vc-verify
-VOUT="$("$W/target/release/vc-verify" "$BLOB_DIR/jobs/$JOB/receipt.bin" --program "$PROGRAM" 2>&1)"; VRC=$?
+blob_get "jobs/$JOB/receipt.bin" "$RUN_DIR/receipt.bin"
+VOUT="$("$W/target/release/vc-verify" "$RUN_DIR/receipt.bin" --program "$PROGRAM" 2>&1)"; VRC=$?
 echo "$VOUT" | sed 's/^/   vc-verify | /'
 [[ $VRC -eq 0 ]] && echo "$VOUT" | grep -q '^VALID' || fail "vc-verify did not say VALID"
 echo "$VOUT" | grep -qF "$EXPECT" || fail "decoded output does not contain $EXPECT"
 if [[ "$POOL" != public ]]; then
   # segments at rest must not be plaintext bincode: a Segment blob starts with its u32 index (0 for seg 0)
-  python3 -I - "$BLOB_DIR/jobs/$JOB/seg/0.bin" <<'PY' || fail "segment 0 does not look encrypted"
+  blob_get "jobs/$JOB/seg/0.bin" "$RUN_DIR/seg0.bin"
+  python3 -I - "$RUN_DIR/seg0.bin" <<'PY' || fail "segment 0 does not look encrypted"
 import sys; b = open(sys.argv[1], 'rb').read()
 sys.exit(0 if b[:4] != b'\x00\x00\x00\x00' else 1)
 PY
@@ -179,4 +189,4 @@ with open(csv, "a") as f:
         print(f"   {kind:8s} {r['task_id']:28s} {r['ended_at']-r['started_at']:9.2f}s  {r.get('output_key')}")
 PY
 python3 -I -c 'import sys; a=sys.argv; print(f"== E2E PASS ({a[1]}): {a[2]} segments, wall time {float(a[4])-float(a[3]):.1f}s, receipt {a[5]} bytes")' \
-  "$MODE" "$SEGS" "$T0" "$T1" "$(stat -c %s "$BLOB_DIR/jobs/$JOB/receipt.bin")"
+  "$MODE" "$SEGS" "$T0" "$T1" "$(stat -c %s "$RUN_DIR/receipt.bin")"

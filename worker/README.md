@@ -11,7 +11,7 @@ Pinned versions: risc0-zkvm **3.1.0** (cargo-risczero / r0vm 3.1.0). The worker 
 
 ```bash
 cd worker
-cargo build --release --bins          # vc-worker, vc-verify, vc-crypt, vc-imageid, split_prove_merge
+cargo build --release --bins          # vc-worker, vc-verify, vc-crypt, vc-blob, vc-imageid, split_prove_merge
 ./scripts/make_programs_json.sh       # builds every guest, writes guests/programs.json
 
 CONTROL_URL=http://127.0.0.1:8000 ./target/release/vc-worker --pool private --id priv-vm-1
@@ -28,7 +28,12 @@ so a real `prove` can take minutes to stop.
 |---|---|---|
 | `CONTROL_URL` | **required** | Base URL of the control plane. Results go to `POST $CONTROL_URL/tasks/{task_id}/done`. |
 | `REDIS_URL` | `redis://127.0.0.1:6379/` | Redis holding the task queues and heartbeats. |
-| `BLOB_DIR` | `worker/.blobs` | Root folder of the local blob store (see "Blob storage"). |
+| `BLOB_BACKEND` | `local` | `local` = folder `BLOB_DIR`; `s3` = S3/MinIO bucket (see "Blob storage"). Anything else is an error. |
+| `BLOB_DIR` | `worker/.blobs` | Root folder of the local blob store (`BLOB_BACKEND=local`). |
+| `S3_ENDPOINT` | required for `s3` | e.g. `http://100.x.y.z:9000` (MinIO). Path-style URLs: `<endpoint>/<bucket>/<key>`. |
+| `S3_BUCKET` | required for `s3` | Bucket holding every blob, e.g. `vc-blobs`. It must exist; the worker does not create it. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | required for `s3` | S3 credentials (for MinIO: the root user/password or an access key). |
+| `S3_REGION` | `us-east-1` | Region used for request signing (MinIO accepts us-east-1). |
 | `PROGRAMS_JSON` | `guests/programs.json` | Program registry: name, ELF path, image ID. |
 | `WORKER_ID` | `<pool>-<hostname>-<pid>` | Worker id, used when `--id` is not given. |
 | `RISC0_DEV_MODE` | unset | `1` = dev mode. Every step runs, but receipts are **fake** and the final receipt only verifies for a verifier that also has dev mode on. Never set it in production. |
@@ -70,10 +75,19 @@ timeout.
 
 ## Blob storage
 
-Keys are `/`-separated paths like `jobs/j_12/seg/3.bin`. Only the **local-folder backend** exists:
-key `K` is the file `$BLOB_DIR/K`. Writes go to a temp file and are then renamed, so a reader never
-sees half a blob. Keys with `..`, a leading `/`, `\` or empty parts are rejected.
-TODO: MinIO/S3 backend (same `BlobStore` trait in `src/blob.rs`).
+Keys are `/`-separated paths like `jobs/j_12/seg/3.bin`. Two backends with the **same key layout**
+(`src/blob.rs`, chosen by `BLOB_BACKEND`):
+
+- `local` (default): key `K` is the file `$BLOB_DIR/K`. Writes go to a temp file and are then renamed,
+  so a reader never sees half a blob.
+- `s3`: key `K` is the object `K` in bucket `$S3_BUCKET` at `$S3_ENDPOINT`, path-style
+  (`<endpoint>/<bucket>/jobs/j_12/seg/3.bin`), so MinIO and SeaweedFS work. Client: `rust-s3`
+  0.39, blocking (no async runtime). An S3 PUT is atomic, so readers never see half a blob either.
+  Any non-2xx answer (missing key, wrong credentials) fails the task with the S3 error text.
+
+Keys with `..`, a leading `/`, `\` or empty parts are rejected by both backends before any I/O.
+Tested against a real MinIO (`RELEASE.2026-12-10T19-06-49Z`, the same build as the infra compose):
+unit test `s3_roundtrip_if_configured` and `tests/e2e.sh` with `BLOB_BACKEND=s3` (see "Tests").
 
 Blob formats (all bincode 1.3 of risc0-zkvm 3.1.0 types):
 
@@ -105,6 +119,8 @@ the journal are not encrypted: they are proofs and public output. Tool: `vc-cryp
   safety journal is decoded as action_hash, model_hash, policy_hash, policy_version, verdict
   (contracts addition 8). Exit
   0 = valid, 1 = invalid, 2 = usage error. `--json` gives one JSON line (used by DemoBank).
+- `vc-blob get|put <key> <file>`: copy one blob between a file and the store the worker would use
+  (same env: `BLOB_BACKEND`, `BLOB_DIR` / `S3_*`). The e2e test does all its blob I/O with it.
 - `vc-imageid <elf>`: image ID of a guest ELF.
 - `split_prove_merge <elf> <loops> [po2]`: the single-machine split, prove, lift, join, verify
   test (Task 2). Writes step timings to `bench/results/split_merge_steps.csv`.
@@ -121,6 +137,15 @@ nohup tests/e2e.sh real 400 19 private > ../bench/results/logs/e2e_real.log 2>&1
 ../guests/agent_safety/target/release/host write-input ../demo/bank/tests/fixtures/safety_{action,policy}.json \
     ../demo/bank/tests/fixtures/safety_model_placeholder.txt /tmp/safety_in.dat
 PROGRAM=agent_safety_check INPUT_FILE=/tmp/safety_in.dat EXPECT='"approve":true' tests/e2e.sh real 0 default private
+```
+
+Same job against S3/MinIO (every blob, the e2e script's own input upload and receipt download
+included, goes through the S3 backend):
+
+```bash
+cargo test --release --lib     # with S3_TEST_ENDPOINT, S3_TEST_BUCKET, AWS_* set, also a real put/get round trip
+BLOB_BACKEND=s3 S3_ENDPOINT=http://127.0.0.1:9000 S3_BUCKET=vc-blobs \
+  AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... tests/e2e.sh dev 400 19 private
 ```
 
 `tests/mock_control.py` is the mock control plane. It logs every `POST /tasks/{id}/done` to a JSONL
