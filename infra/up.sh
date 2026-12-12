@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bring every pool up with one command.
 #   infra/up.sh [--yes] [--no-conf] [--no-autoscaler] [--dry-run-autoscaler]
-# 1. private pool: docker compose (redis, minio + bucket, PRIVATE_WORKERS worker containers)
+# 1. private pool: docker compose (redis, minio + bucket, control API, PRIVATE_WORKERS worker containers)
 # 2. public pool: instance template + MIG vc-public at size 0 (free until the autoscaler grows it)
 # 3. confidential pool: create vc-conf-1..N (BILLABLE), wait for its worker to come up once so the
 #    image is pre-pulled, then STOP it; the autoscaler starts it when q:confidential has work
@@ -22,6 +22,7 @@ mkdir -p "$INFRA_DIR/.run"
 
 echo "=== 1/4 private pool (docker compose)"
 docker info >/dev/null 2>&1 || { echo "Docker is not running (start Docker Desktop; WSL integration on)" >&2; exit 1; }
+"$PY" "$INFRA_DIR/make_control_config.py"          # Eisha's config + this laptop's Redis/DB/blob values
 (cd "$INFRA_DIR" && docker compose up -d --wait --scale worker="${PRIVATE_WORKERS:-2}")
 (cd "$INFRA_DIR" && docker compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}')
 
