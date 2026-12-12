@@ -77,3 +77,16 @@ dev,j_e2e_dev_20261213-032147,400,19,private,t_20261213-032147_6,join,0.000,jobs
 dev,j_e2e_dev_20261213-032147,400,19,private,t_20261213-032147_7,join,0.000,jobs/j_e2e_dev_20261213-032147/rcpt/2-3.bin,ok
 dev,j_e2e_dev_20261213-032147,400,19,private,t_20261213-032147_8,join,0.000,jobs/j_e2e_dev_20261213-032147/rcpt/0-3.bin,ok
 dev,j_e2e_dev_20261213-032147,400,19,private,t_20261213-032147_9,finalize,0.001,jobs/j_e2e_dev_20261213-032147/receipt.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032805,n/a,default,private,t_20261213-032805_1,execute,0.075,jobs/j_e2e_agent_safety_check_dev_20261213-032805/seg/,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032805,n/a,default,private,t_20261213-032805_2,prove,0.002,jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/0.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032805,n/a,default,private,t_20261213-032805_3,prove,0.001,jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/1.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032805,n/a,default,private,t_20261213-032805_4,join,0.000,jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/0-1.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032805,n/a,default,private,t_20261213-032805_5,finalize,0.001,jobs/j_e2e_agent_safety_check_dev_20261213-032805/receipt.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032952,n/a,default,private,t_20261213-032952_1,execute,0.078,jobs/j_e2e_agent_safety_check_dev_20261213-032952/seg/,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032952,n/a,default,private,t_20261213-032952_2,prove,0.002,jobs/j_e2e_agent_safety_check_dev_20261213-032952/rcpt/0.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032952,n/a,default,private,t_20261213-032952_3,prove,0.001,jobs/j_e2e_agent_safety_check_dev_20261213-032952/rcpt/1.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032952,n/a,default,private,t_20261213-032952_4,join,0.000,jobs/j_e2e_agent_safety_check_dev_20261213-032952/rcpt/0-1.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-032952,n/a,default,private,t_20261213-032952_5,finalize,0.001,jobs/j_e2e_agent_safety_check_dev_20261213-032952/receipt.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-033214,n/a,default,private,t_20261213-033214_1,execute,0.062,jobs/j_e2e_agent_safety_check_dev_20261213-033214/seg/,ok
+dev,j_e2e_agent_safety_check_dev_20261213-033214,n/a,default,private,t_20261213-033214_2,prove,0.002,jobs/j_e2e_agent_safety_check_dev_20261213-033214/rcpt/0.bin,ok
+dev,j_e2e_agent_safety_check_dev_20261213-033214,n/a,default,private,t_20261213-033214_3,finalize,0.001,jobs/j_e2e_agent_safety_check_dev_20261213-033214/receipt.bin,ok

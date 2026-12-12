@@ -142,7 +142,7 @@ impl Worker {
             blobs.put(&k, &bytes)
         })?;
         self.blobs.put(&Self::journal_key(&t.job_id), &summary.journal)?;
-        log(format!("  execute: {} segments, {} cycles, journal {} B, encrypted={}", summary.segments, summary.total_cycles, summary.journal.len(), key.is_some()));
+        log(format!("  execute: {} segments, {} cycles ({} user), journal {} B, encrypted={}", summary.segments, summary.total_cycles, summary.user_cycles, summary.journal.len(), key.is_some()));
         Ok(Outcome {
             output_key: Some(t.output_key.clone().unwrap_or_else(|| format!("jobs/{}/seg/", t.job_id))),
             segments: Some(summary.segments),

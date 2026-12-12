@@ -42,7 +42,7 @@ JOB="j_e2e_${MODE}_${STAMP}"; [[ "$PROGRAM" == hash_loop ]] || JOB="j_e2e_${PROG
 [[ "$BACKEND" == local ]] || JOB="${JOB/j_e2e_/j_e2e_${BACKEND}_}"
 RUN_DIR="$W/.blobs/e2e-$STAMP"; mkdir -p "$RUN_DIR"
 export BLOB_DIR="$RUN_DIR/blobs"
-export PROGRAMS_JSON="$REPO/guests/programs.json"
+export PROGRAMS_JSON="${PROGRAMS_JSON:-$REPO/guests/programs.json}"   # e.g. guests/programs.local.json for a local build
 LOGDIR="$REPO/bench/results/logs"; mkdir -p "$LOGDIR"
 MOCK_LOG="$RUN_DIR/mock_results.jsonl"; : > "$MOCK_LOG"
 PORT="${MOCK_PORT:-18080}"
