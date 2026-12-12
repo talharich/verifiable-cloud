@@ -34,6 +34,7 @@ RUN cd worker && cargo build --release --bins \
 RUN mkdir -p /out/bin /out/guests \
     && cp worker/target/release/vc-worker worker/target/release/vc-verify worker/target/release/vc-imageid /out/bin/ \
     && cp guests/programs.json /out/guests/ \
+    && chmod a+r /out/guests/programs.json \
     && find guests -path '*/riscv32im-risc0-zkvm-elf/release/*.bin' -type f -exec cp --parents {} /out/ \;
 
 # ---- runtime stage ------------------------------------------------------------------------
