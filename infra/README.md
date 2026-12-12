@@ -1,0 +1,125 @@
+# infra/: Part 3 (cloud, scaling, ops)
+
+Three worker pools, one Redis queue each (`q:private`, `q:confidential`, `q:public`):
+
+| Pool | Where | Brought up by | Scaled by |
+|---|---|---|---|
+| private (high) | laptop, Docker containers | `docker compose` (`infra/docker-compose.yml`) | fixed: `docker compose up -d --scale worker=N` |
+| confidential (medium) | `vc-conf-1..N`: `c2d-standard-4` AMD SEV Confidential VMs, asia-south1-a | `gcp/confidential_pool.sh` | autoscaler: start / stop |
+| public (low) | MIG `vc-public`: 0 to 6 `e2-standard-4` Spot VMs | `gcp/public_pool.sh` | autoscaler: MIG resize |
+
+Cloud VMs join the tailnet (Tailscale, ephemeral key) and reach the laptop's Redis/MinIO/API at
+`LAPTOP_TS_IP`. Only the laptop runs the control plane, the autoscaler and the dashboard.
+
+**Stub vs real.** `stub-worker/` is a plumbing-test worker that proves nothing (ids start with
+`stub-`). Its timings never go into `bench/results/` or graphs. The real worker is Part 1's
+`worker/Dockerfile` image. Switch by changing `WORKER_IMAGE` in `infra/.env`.
+
+## Setup order
+
+1. **Secrets file.** `cp infra/.env.example infra/.env`, then fill in `infra/.env` (gitignored):
+   `LAPTOP_TS_IP` (`tailscale.exe ip -4`), `TS_AUTHKEY` (reusable + ephemeral key from the Tailscale
+   admin console), `REDIS_PASSWORD` (letters and digits only), `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`
+   (8+ characters), `GHCR_USER`, `WORKER_IMAGE` (replace `<user>`).
+2. **Docker.** Docker Desktop running, with Settings → Resources → WSL integration → Ubuntu on,
+   so `docker` works inside WSL.
+3. **Python.** Scripts use the repo venv: `.venv/bin/python` (needs redis, httpx, streamlit, pandas,
+   altair, matplotlib: `.venv/bin/pip install -r infra/requirements.txt`).
+4. **Image.** `infra/push_image.sh` builds the stub and pushes it to GHCR. VMs pull it with no login
+   if the package is public; otherwise set `GHCR_READ_TOKEN` (read:packages) in `infra/.env`.
+5. **Local test** (free), then **cloud** (billable; see costs below).
+
+## Commands
+
+| Command | What it does | Costs money? |
+|---|---|---|
+| `cd infra && docker compose up -d --wait` | Redis, MinIO (+ bucket), private workers | no |
+| `cd infra && docker compose up -d --scale worker=4` | resize the private pool | no |
+| `cd infra && docker compose ps` | health of each service (`healthy` / `exited (0)` for minio-init is good) | no |
+| `infra/push_image.sh` | build + push the stub image | no |
+| `infra/build_worker.sh` | build the REAL vc-worker once (tag = git sha, cargo jobs capped at 2 for a 10 GB laptop), detached, live status; `--status` to watch again. Everyone then pulls that one image | no |
+| `infra/gcp/public_pool.sh up` | new instance template + MIG `vc-public` at size 0 | no (no VMs yet) |
+| `infra/gcp/public_pool.sh resize N` | run N Spot VMs (asks first, shows an hourly estimate) | **yes** |
+| `infra/gcp/public_pool.sh status` / `down` | show / delete MIG + templates | no |
+| `infra/gcp/confidential_pool.sh up` | create `vc-conf-1..N` (asks first) | **yes** |
+| `infra/gcp/confidential_pool.sh start` / `stop` / `down` / `status` | | start: **yes** |
+| `infra/up.sh` | all of the above in order + the autoscaler in the background | **yes** (confidential VM until it is stopped) |
+| `infra/teardown.sh [--local]` | delete MIG, templates, every `vc-*` VM; list what's left | no |
+| `.venv/bin/python infra/measure_boot.py` | one VM 0 → 1 → 0, time to first heartbeat | **yes** (a few minutes) |
+| `.venv/bin/python infra/autoscaler/autoscaler.py --dry-run` | decide + log only, no gcloud | no |
+| `.venv/bin/python infra/autoscaler/push_dummy_tasks.py --pool public --count 12` | DUMMY tasks for plumbing tests | no |
+| `.venv/bin/python -m unittest infra/autoscaler/test_autoscaler.py` | autoscaler decision tests | no |
+| `.venv/bin/streamlit run dashboard/app.py` | dashboard at http://localhost:8501 (Windows browser) | no |
+
+Hourly cost estimates (Google's Cloud Billing Catalog, asia-south1, prices effective 2026-12-11; estimates, not results):
+- public Spot `e2-standard-4`: $0.0966 machine + $0.0025 external IP + $0.0033 for the 20 GB disk ≈ **$0.10 per VM**
+  (6 VMs ≈ $0.61/hour). Spot prices can change up to once a day.
+- confidential `c2d-standard-4`: $0.1199 machine + at least $0.022 SEV extra (4 × $0.005479 per vCPU, from
+  Google's Confidential VM pricing page; its per-GB part is not confirmed) + $0.005 IP + $0.0033 disk
+  ≈ **$0.15 per VM** while running. Stopped: only the disk (≈ $0.0033/hour).
+Free-trial limit: 32 vCPUs in
+all; the autoscaler keeps public + confidential ≤ 28 vCPUs (6 × 4 + 1 × 4 = 28 exactly).
+
+## What the outputs mean
+
+**`docker compose ps`**: one line per container. *State* `running` = up; *Health* `healthy` = it
+answers its own check (Redis replies to ping, MinIO is ready). `minio-init` should show `exited (0)`:
+it creates the bucket once and stops.
+
+**Autoscaler log** (`infra/.run/autoscaler.log`, or the terminal with `--dry-run`):
+- `tick` line every 10 s: *queues*: tasks waiting in each pool's queue; *workers alive*: workers
+  whose heartbeat is fresh (seen in the last 15 s); *size*: VMs asked for (public = the group's
+  target size, confidential = VMs started). `(simulated)` = dry-run, nothing real changed.
+- decision lines, also stored as events: `scale` = size changed (old → new and why), `hold` = load
+  dropped and the 60 s wait before shrinking started (or was cancelled), `cap` = held back by the
+  28-vCPU limit, `error` = a gcloud call failed (the loop keeps going).
+
+**`measure_boot.py`**: the bar fills with elapsed time vs the 15-minute timeout; the text shows the
+VM's state (`PROVISIONING`, `STAGING`, `RUNNING`) then "waiting for its worker heartbeat".
+*seconds_to_ready* = from asking for the VM until its worker first reports in: VM boot + installing
+Docker and Tailscale + pulling the image + worker start. Real-image rows go to
+`bench/results/boot_time.csv`; stub rows to `infra/results/boot_time_stub.csv` (not a result).
+
+**`teardown.sh`**: the last block lists every kind of billable resource still in the project.
+Every list empty = nothing left that costs money.
+
+**Dashboard**: three pool tiles (workers alive, how many busy, tasks queued); the elasticity chart
+(per pool: workers, VMs requested (dashed), queue depth over the last 30 min); jobs, placement log,
+autoscaler decisions, session cost, DemoBank decisions. A box saying "waiting for …" means that
+component doesn't exist yet. It never shows made-up rows.
+
+## How the VMs start (`gcp/startup.sh`)
+
+Runs as root on every boot: install Docker → install Tailscale and join as `vc-pub-<id>` /
+`vc-conf-<n>` → check the laptop's Redis is reachable → pull `WORKER_IMAGE` → run it with
+`--pool public|confidential --id <vm name>` against `LAPTOP_TS_IP` (Redis 6379, API 8000, MinIO 9000).
+Watch it: `gcloud compute instances get-serial-port-output <vm> --zone asia-south1-a | grep vc-startup`.
+`gcp/shutdown.sh` gives the worker 25 s to stop cleanly (Spot preemption gives 30 s).
+Settings and secrets travel as instance metadata, which anyone with compute access to the project
+can read. That's acceptable for this student project, but don't reuse these passwords elsewhere.
+
+## Events
+
+`autoscaler/events.py` is the only code that writes events. If Eisha's SQLite in `control/` has an
+`events` table it writes there (only the columns her table has). Otherwise it writes to
+`infra/autoscaler/events.sqlite`, using a provisional schema: plan §2.1 names the table but not its columns.
+Pool samples for the elasticity chart always go to the local file.
+
+## Known gaps (waiting on others)
+
+- **Real cloud proving needs Part 1's MinIO blob backend.** The real worker stores blobs in a local
+  folder only (`worker/README.md`, TODO). Cloud VMs can't share segments with the laptop until then.
+  The private pool's containers share one Docker volume, so they work today.
+- **Control API (Part 2)** is commented out in compose until `control/` has an app. The dashboard's
+  jobs, placement and cost sections and both benchmarks wait for it.
+- **vc-verify** must be built (`cd worker && cargo build --release --bin vc-verify`) for the verifier page.
+
+## Definition of done: Part 3 checklist
+
+| Line in the plan | How | Status |
+|---|---|---|
+| One command brings each pool up, one command tears everything down | `infra/up.sh`, `infra/teardown.sh` (+ `public_pool.sh` / `confidential_pool.sh` / compose per pool) | written; cloud run pending your OK |
+| Public pool scales up under load and back to zero when idle, shown on the dashboard | autoscaler (tested in dry-run + unit tests) + elasticity chart | live run pending cloud OK |
+| High jobs never touch cloud machines, medium never touch normal VMs, shown in the placement log | Part 2 decides; the dashboard shows Eisha's placement events | waiting for Eisha |
+| Verifier page validates a receipt without ever seeing the secret | `dashboard/pages/verifier.py` (receipt only, dev mode stripped) | written; needs vc-verify built |
+| E1 to E6 graphs built from real CSVs, medians of 3 runs (Part 3: E1, E4) | `bench/e1_scaling.py`, `bench/e4_burst.py`, `bench/plot.py` | written; waiting for the live pipeline |

@@ -1,0 +1,4 @@
+date,region,machine_type,image_tag,worker_kind,seconds_to_ready
+2026-12-12T19:14:44Z,asia-south1,e2-standard-4,ghcr.io/abdurrafay2006/vc-worker:cbdb9ab17a7c,real,115.8
+2026-12-12T19:17:49Z,asia-south1,e2-standard-4,ghcr.io/abdurrafay2006/vc-worker:cbdb9ab17a7c,real,114.0
+2026-12-12T19:21:02Z,asia-south1,e2-standard-4,ghcr.io/abdurrafay2006/vc-worker:cbdb9ab17a7c,real,122.2

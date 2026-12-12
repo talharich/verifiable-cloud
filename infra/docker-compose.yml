@@ -1,0 +1,116 @@
+# Laptop side of verifiable-cloud (Part 3). Private pool + shared services.
+#
+#   cd infra && docker compose up -d                       # redis, minio (+bucket), 2 private workers
+#   docker compose up -d --scale worker=4                  # resize the private pool
+#   docker compose ps                                      # health of everything
+#
+# Values come from infra/.env (copy infra/.env.example). Redis, MinIO and the API are published on
+# 0.0.0.0 so Docker Desktop exposes them on Windows, where Tailscale lets the cloud VMs reach them
+# at LAPTOP_TS_IP. The MinIO web console is on localhost:9001 only.
+name: vc
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}",
+              "--appendonly", "no", "--save", ""]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports: ["0.0.0.0:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # MinIO's own Docker Hub / quay.io images are no longer downloadable, so we use Chainguard's
+  # builds, pinned by digest (Chainguard's free tier only offers :latest). Pulled 2026-12-12:
+  #   minio  RELEASE.2026-12-10T19-06-49Z, image runs as uid 65532, entrypoint /usr/bin/minio
+  #   mc     entrypoint /usr/bin/mc; both images include bash
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in infra/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in infra/.env}
+    ports: ["0.0.0.0:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio-data:/data"]
+    healthcheck:
+      # unauthenticated liveness endpoint, fetched and checked in pure bash (no curl/grep in the image)
+      test: ["CMD", "/usr/bin/bash", "-c",
+             "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: creates the bucket, then exits 0.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client@sha256:968e5d0384070b670a1042207aed7f86eece5fb9e0f7cb5cfa81c9decb6b60e3
+    depends_on:
+      minio: {condition: service_healthy}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+      HOME: /tmp
+    entrypoint: ["/usr/bin/bash", "-c"]
+    command:
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null &&
+        mc mb --ignore-existing "local/$$MINIO_BUCKET" && echo "bucket $$MINIO_BUCKET ready"
+    restart: "no"
+
+  # Control API (Part 2, Eisha): control/main.py, run unchanged from the mounted control/ folder.
+  # Config: infra/.run/control.yaml, written by infra/make_control_config.py from control/config.yaml
+  # plus the values below (run it before `docker compose up`; up.sh does). DB: infra/.run/control-data/vc.db.
+  # Port 8000 (Eisha's laptop used 8001 only because 8000 was taken there; Windows Firewall allows 8000).
+  control-api:
+    build: ./control-api
+    environment:
+      VC_CONFIG: /config/control.yaml
+    volumes:
+      - ../control:/app/control:ro
+      - ./.run/control.yaml:/config/control.yaml:ro
+      - ./.run/control-data:/data
+      - worker-blobs:/blobs
+    ports: ["0.0.0.0:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/metrics', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      redis: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # Private pool: scale with `docker compose up -d --scale worker=N`.
+  # WORKER_IMAGE: the stub (plumbing only) or the real vc-worker image (infra/push_image.sh real).
+  # RISC0_DEV_MODE=1 in infra/.env (or the shell) = dev mode: FAKE proofs, label every result as such.
+  worker:
+    image: ${WORKER_IMAGE:?set WORKER_IMAGE in infra/.env}
+    command: ["--pool", "private"]
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      # Default: the control API running in WSL/Windows on port 8000.
+      CONTROL_URL: ${CONTROL_URL_FOR_WORKERS:-http://control-api:8000}
+      RISC0_DEV_MODE: ${RISC0_DEV_MODE:-0}
+      STUB_TASK_SECONDS: ${STUB_TASK_SECONDS:-5}
+      # The real worker's blob store is a local folder (S3 backend is still a TODO in worker/README.md).
+      # The private workers and the control API share one volume, so all see the same blobs.
+      BLOB_DIR: /blobs
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+    volumes: ["worker-blobs:/blobs"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      redis: {condition: service_healthy}
+      control-api: {condition: service_healthy}
+    # The real worker finishes its current proof before exiting on SIGTERM (can take minutes).
+    stop_grace_period: ${WORKER_STOP_GRACE:-300s}
+    restart: unless-stopped
+
+volumes:
+  minio-data:
+  worker-blobs:

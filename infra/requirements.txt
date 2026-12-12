@@ -1,0 +1,7 @@
+# Part 3 laptop-side scripts (autoscaler, measure_boot, dashboard, bench)
+redis>=5
+httpx>=0.27
+streamlit>=1.40
+pandas>=2
+altair>=5
+matplotlib>=3.8

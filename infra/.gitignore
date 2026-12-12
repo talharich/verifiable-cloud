@@ -1,0 +1,10 @@
+# secrets and local state: never commit
+.env
+.run/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+# stub/plumbing outputs (never real results)
+results/
+__pycache__/
