@@ -37,6 +37,10 @@ def waiting(src: data.Source) -> None:
 
 @st.fragment(run_every="2s")
 def live_panel() -> None:
+    dm = data.worker_dev_mode()
+    if dm.ok and dm.data:
+        st.error("DEV MODE: the private workers run with RISC0_DEV_MODE=1. Their proofs are FAKE: "
+                 "every job below proves nothing, and none of its numbers are results.")
     s = data.live_state()
     if not s.ok:
         waiting(s)
@@ -99,10 +103,12 @@ def jobs_panel() -> None:
         waiting(j)
         return
     df = pd.DataFrame(j.data)
-    want = ["program", "sensitivity", "pool", "segments proven/total", "status", "proof_time_s", "proof_s", "cost_usd", "cost"]
-    show = [c for c in df.columns if c in want] or list(df.columns)
-    ids = [c for c in ("id", "job_id") if c in df.columns]
-    st.dataframe(df[ids + [c for c in show if c not in ids]], hide_index=True, width="stretch")
+    df.insert(1, "submitted", local_time(df.pop("created_at")).dt.strftime("%H:%M:%S"))
+    if df["error"].isna().all():
+        df = df.drop(columns=["error"])
+    st.dataframe(df, hide_index=True, width="stretch")
+    st.caption("Proof time = submitted to finished. Cost = Eisha's metering: task seconds x the pool's hourly "
+               "rate in control/config.yaml.")
 
 
 @st.fragment(run_every="2s")
@@ -112,7 +118,9 @@ def side_panels() -> None:
         st.subheader("Placement log")
         p = data.placement_log()
         if p.ok:
-            st.dataframe(pd.DataFrame(p.data), hide_index=True, width="stretch", height=260)
+            df = pd.DataFrame(p.data)
+            df.insert(0, "time", local_time(df.pop("ts")).dt.strftime("%H:%M:%S"))
+            st.dataframe(df[["time", "message"]], hide_index=True, width="stretch", height=260)
         else:
             waiting(p)
         st.subheader("Autoscaler decisions")
@@ -121,13 +129,15 @@ def side_panels() -> None:
             df = pd.DataFrame(e.data)
             if "ts" in df.columns:
                 df.insert(0, "time", local_time(df["ts"]).dt.strftime("%H:%M:%S"))
-            for c in ("queue_depth", "old_size", "new_size"):
+            for c in ("queue", "old_size", "new_size"):
                 if c in df.columns:
                     df[c] = df[c].astype("Int64")
-            keep = [c for c in ("time", "pool", "kind", "queue_depth", "old_size", "new_size", "reason") if c in df.columns]
+            keep = [c for c in ("time", "pool", "decision", "queue", "old_size", "new_size", "message") if c in df.columns]
             st.dataframe(df[keep or df.columns], hide_index=True, width="stretch", height=260)
         else:
             waiting(e)
+        if e.extra.get("outbox"):
+            st.warning(f"{e.extra['outbox']} autoscaler event(s) waiting in the local outbox: control API unreachable.")
     with right:
         st.subheader("Session cost")
         c = data.session_cost(st.session_state.t0)
