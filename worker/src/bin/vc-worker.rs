@@ -270,6 +270,20 @@ fn main() -> Result<()> {
     let client = redis::Client::open(redis_url.as_str())?;
     let mut con = client.get_connection().context("connect to redis")?;
 
+    let queue = format!("q:{pool}");
+    let processing = format!("processing:{id}");
+    // A previous run with this id may have been killed mid-task: give its tasks back to the queue.
+    // Done before the first heartbeat, so a worker whose Redis user may not touch these keys (per-pool ACL
+    // users, integration issue 17) stops here without ever announcing itself.
+    loop {
+        let back: Option<String> = redis::cmd("LMOVE").arg(&processing).arg(&queue).arg("RIGHT").arg("LEFT").query(&mut con)
+            .with_context(|| format!("LMOVE {processing} -> {queue} (may this REDIS_URL user use {queue}, {processing} and worker:{id}? check --pool and the --id prefix)"))?;
+        match back {
+            Some(m) => log(format!("requeued a task left in {processing} by an earlier run: {}", m.chars().take(120).collect::<String>())),
+            None => break,
+        }
+    }
+
     // Heartbeat thread with its own connection.
     let hb = Arc::new(Mutex::new(Heartbeat { worker_id: id.clone(), pool: pool.clone(), state: "idle", task_id: None }));
     let hb_thread = {
@@ -293,17 +307,7 @@ fn main() -> Result<()> {
         })
     };
 
-    let queue = format!("q:{pool}");
-    let processing = format!("processing:{id}");
     let hb_key = format!("worker:{id}");
-    // A previous run with this id may have been killed mid-task: give its tasks back to the queue.
-    loop {
-        let back: Option<String> = redis::cmd("LMOVE").arg(&processing).arg(&queue).arg("RIGHT").arg("LEFT").query(&mut con)?;
-        match back {
-            Some(m) => log(format!("requeued a task left in {processing} by an earlier run: {}", m.chars().take(120).collect::<String>())),
-            None => break,
-        }
-    }
     log(format!("vc-worker {id} listening on {queue} (dev_mode={}, blobs={}, control={control})", zk::dev_mode(), worker.blobs.describe()));
     while !shutdown.load(Ordering::Relaxed) {
         let popped: Option<String> = match redis::cmd("BLMOVE").arg(&queue).arg(&processing).arg("LEFT").arg("RIGHT").arg(2).query(&mut con) {

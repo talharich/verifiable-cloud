@@ -19,6 +19,9 @@
 #      BLOB_BACKEND=s3 (with S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) runs the
 #      same job against S3/MinIO instead of a local folder; the script itself reads and writes blobs
 #      through vc-blob, so it uses the same backend code as the worker.
+#      ADMIN_REDIS_URL (default redis://127.0.0.1:6379/0): the Redis this script uses as the control plane
+#      (push tasks, read heartbeats); REDIS_URL (default = ADMIN_REDIS_URL) is what the worker logs in with,
+#      e.g. a per-pool ACL user (issue 17). E2E_WORKER_ID (default e2e-<mode>-worker) sets the worker id.
 #      PROGRAM=<name in programs.json> (default hash_loop) with INPUT_FILE=<raw guest input> (needed for
 #      any other program; loops is then ignored) and EXPECT=<text vc-verify's output must contain>.
 set -uo pipefail
@@ -50,7 +53,9 @@ LOGDIR="$RESULTS/logs"; mkdir -p "$LOGDIR"
 MOCK_LOG="$RUN_DIR/mock_results.jsonl"; : > "$MOCK_LOG"
 PORT="${MOCK_PORT:-18080}"
 export CONTROL_URL="http://127.0.0.1:$PORT"
-WID="e2e-$MODE-worker"
+WID="${E2E_WORKER_ID:-e2e-$MODE-worker}"
+ADMIN_REDIS_URL="${ADMIN_REDIS_URL:-redis://127.0.0.1:6379/0}"; export REDIS_URL="${REDIS_URL:-$ADMIN_REDIS_URL}"
+rc() { redis-cli -u "$ADMIN_REDIS_URL" --no-auth-warning "$@"; }
 PIDS=()
 fail() { echo "E2E FAIL: $*" >&2; cleanup; exit 1; }
 cleanup() { for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done; }
@@ -62,8 +67,8 @@ blob_put() { "$W/target/release/vc-blob" put "$1" "$2" || fail "vc-blob put $1";
 blob_get() { "$W/target/release/vc-blob" get "$1" "$2" || fail "vc-blob get $1"; }   # blob_get <key> <file>
 
 # 0. prerequisites
-redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes >/dev/null
-sleep 0.5; redis-cli ping >/dev/null || fail "redis not reachable"
+if [[ "$ADMIN_REDIS_URL" == redis://127.0.0.1:6379/0 ]]; then rc ping >/dev/null 2>&1 || redis-server --daemonize yes >/dev/null; fi
+sleep 0.5; [[ "$(rc ping)" == PONG ]] || fail "redis not reachable at ADMIN_REDIS_URL"
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then (cd "$W" && cargo build --release --bins) || fail "build"; fi
 [[ -f "$PROGRAMS_JSON" ]] || "$W/scripts/make_programs_json.sh" || fail "programs.json"
 grep -q "\"$PROGRAM\"" "$PROGRAMS_JSON" || fail "$PROGRAM missing from programs.json"
@@ -74,8 +79,8 @@ sleep 0.5
 # Issue 8 (dev runs only): a task left in processing:<id> by an earlier, killed run with the same id
 # must be put back on the queue at startup and handled (this one is malformed, so it reports "error").
 LEFTOVER="t_${STAMP}_leftover"
-redis-cli DEL "processing:$WID" >/dev/null
-[[ "$MODE" == dev ]] && redis-cli RPUSH "processing:$WID" "{\"task_id\": \"$LEFTOVER\", \"kind\": \"left over\"}" >/dev/null
+rc DEL "processing:$WID" >/dev/null
+[[ "$MODE" == dev ]] && rc RPUSH "processing:$WID" "{\"task_id\": \"$LEFTOVER\", \"kind\": \"left over\"}" >/dev/null
 WLOG="$LOGDIR/e2e_${MODE}_worker_$STAMP.log"
 "$W/target/release/vc-worker" --pool "$POOL" --id "$WID" > "$WLOG" 2>&1 & WPID=$!; PIDS+=($WPID)
 sleep 1; kill -0 $WPID 2>/dev/null || { cat "$WLOG"; fail "worker did not start"; }
@@ -106,7 +111,7 @@ fi
 N=0
 push() { # push <kind> <extra json fields>  -> sets TID (not run in a subshell, so N keeps counting)
   N=$((N+1)); TID="t_${STAMP}_$N"
-  redis-cli RPUSH "q:$POOL" "{\"task_id\": \"$TID\", \"job_id\": \"$JOB\", \"kind\": \"$1\", \"pool\": \"$POOL\", \"program\": \"$PROGRAM\"$2}" >/dev/null || fail "redis RPUSH"
+  rc RPUSH "q:$POOL" "{\"task_id\": \"$TID\", \"job_id\": \"$JOB\", \"kind\": \"$1\", \"pool\": \"$POOL\", \"program\": \"$PROGRAM\"$2}" >/dev/null || fail "redis RPUSH"
 }
 wait_task() { # wait_task <task id> [timeout s]  -> waits for the mock to receive its result, fails on error
   local tid="$1" t=0 limit="${2:-86400}"
@@ -125,7 +130,7 @@ push execute ", \"input_key\": \"$POOL/jobs/$JOB/input.bin\", \"output_key\": \"
 wait_task "$TID"
 SEGS=$(grep "\"task_id\": \"$TID\"" "$MOCK_LOG" | python3 -I -c "import json,sys; print(json.loads(sys.stdin.readline())['segments'])")
 echo "   execute ok: $SEGS segments"
-HB="$(redis-cli GET "worker:$WID")"; [[ -n "$HB" ]] || fail "no heartbeat at worker:$WID"
+HB="$(rc GET "worker:$WID")"; [[ -n "$HB" ]] || fail "no heartbeat at worker:$WID"
 echo "   heartbeat: $HB"
 
 # 4. prove each segment (pushed together; a pool of workers would take them in parallel)
@@ -197,7 +202,7 @@ PY
   echo "   segments at rest are encrypted (AES-256-GCM)"
 fi
 
-[[ "$(redis-cli LLEN "processing:$WID")" == 0 ]] || fail "processing:$WID is not empty after every task was reported"
+[[ "$(rc LLEN "processing:$WID")" == 0 ]] || fail "processing:$WID is not empty after every task was reported"
 echo "   processing:$WID is empty (every taken task was removed after its result)"
 
 # 8. clean shutdown on SIGTERM
@@ -206,7 +211,7 @@ for i in $(seq 1 15); do kill -0 $WPID 2>/dev/null || break; sleep 1; done
 kill -0 $WPID 2>/dev/null && fail "worker still running 15 s after SIGTERM"
 wait $WPID; WRC=$?
 grep -q "stopped cleanly" "$WLOG" || fail "worker log has no clean-stop line"
-[[ -z "$(redis-cli GET "worker:$WID")" ]] || fail "heartbeat key still present after shutdown"
+[[ -z "$(rc GET "worker:$WID")" ]] || fail "heartbeat key still present after shutdown"
 [[ $WRC -eq 0 ]] || fail "worker exit code $WRC"
 echo "   SIGTERM: worker exited 0, heartbeat key removed"
 

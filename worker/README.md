@@ -49,6 +49,25 @@ so a real `prove` can take minutes to stop.
 | `worker:<id>` | string | worker, `SET ... EX 15` every 5 s | Heartbeat (contract 4): `{"worker_id","pool","state":"idle"|"busy","task_id"}`. Deleted on clean shutdown; otherwise it expires 15 s after the worker dies. Written **at once** when a task is taken (busy + task_id) and when it ends (idle), besides the 5 s tick. |
 
 The worker never touches any other key. A message that is not valid JSON is logged and dropped.
+
+**Every Redis command vc-worker sends** (integration issue 17; checked against the per-pool ACL users of
+`infra/redis/start.sh` on part3-infra):
+
+| Command | Key(s) | When |
+|---|---|---|
+| `AUTH <user> <pass>` (+ `CLIENT SETINFO` x2, errors ignored; `SELECT` only if the URL's db is not 0) | none | each connection (redis-rs 0.27 handshake), 2 connections |
+| `LMOVE processing:<id> q:<pool> RIGHT LEFT` | `processing:<id>`, `q:<pool>` | startup, until the list is empty; **before** the first heartbeat |
+| `BLMOVE q:<pool> processing:<id> LEFT RIGHT 2` | `q:<pool>`, `processing:<id>` | taking a task |
+| `SET worker:<id> <json> EX 15` | `worker:<id>` | heartbeat: every 5 s, at once on take (busy) and after the result (idle) |
+| `LREM processing:<id> 1 <msg>` | `processing:<id>` | after the result is reported |
+| `DEL worker:<id>` | `worker:<id>` | clean shutdown |
+
+With per-pool ACL users the worker's Redis user must be allowed `~q:<pool> ~processing:<id> ~worker:<id>` and
+the commands above. So `--pool` must be that user's pool and `--id` must start with the pool's id prefix
+(Part 3: `private-`, `vc-conf-`, `vc-public-`; the default id `<pool>-<host>-<pid>` matches only `private-`).
+A worker whose user may not use these keys stops at the startup `LMOVE` with a NOPERM error, exit 1, without
+writing a heartbeat. `tests/e2e.sh` can run against such a Redis: `ADMIN_REDIS_URL` (the script's own
+control-plane connection, default user), `REDIS_URL` (the worker's user) and `E2E_WORKER_ID`.
 If it at least contains a `task_id`, an `error` result is reported for it.
 
 ## Tasks (contract 2) and what each one does
