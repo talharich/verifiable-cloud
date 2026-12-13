@@ -20,6 +20,7 @@ nothing here blocks the local private-pool demo unless it says so.
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time |
 | 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold |
+| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) |
 
 ---
 
@@ -177,6 +178,37 @@ nothing here blocks the local private-pool demo unless it says so.
   1-segment job at po2 19 is ~136 s for the prove alone.
 - **Options:** size the safety check to 1 segment at a smaller po2; use pre-generated receipts for
   the live demo (verified on stage with vc-verify); or present the latency honestly.
+
+### 14. A task taken by a worker that dies is lost or requeued late (Part 1 + Eisha)
+
+- **Seen (live STUB test, 2026-12-13, plumbing only):** `infra/results/autoscale_live_stub_tasks.csv`, task
+  `stub-t-114719-conf-0`:
+  ```
+  11:47:19  queued              (pushed to q:confidential)
+  11:48:23  left_queue_unseen   (popped, no busy heartbeat yet: issue 8 window)
+  11:48:25  busy on stub-vc-conf-1
+  11:48:29  not_busy            (4 s into a 60 s task; no POST /tasks/.../done ever arrived)
+  ```
+  The worker container was killed by our own VM startup script on a restart (Part 3 bug, now fixed in
+  `infra/gcp/startup.sh`: `--restart on-failure`). But any worker can die like this: Spot preemption,
+  OOM kill, a crash. Stub tasks aren't in the control DB, so the lease watchdog didn't apply here; the
+  two gaps below are from reading `control/leases.py`, **not yet tested with a real job**.
+- **Gap 1, task never requeued:** the watchdog (every 5 s) only marks a task `running` when it sees a
+  busy heartbeat naming it. A worker that pops a task and dies before the watchdog sees it (or before it
+  even sets busy, issue 8) leaves the task `queued` in the DB but gone from Redis. Nothing times out a
+  `queued` task, so the job waits forever. Our task was busy for only about 4 s.
+- **Gap 2, requeued only after the full lease:** a restarted worker reuses the same worker id
+  (`--id <vm name>`), so "heartbeat of X expired" never fires. Only the lease deadline catches it:
+  3 x expected = 450 s for a prove.
+- **Smallest fixes:**
+  - Part 1: take tasks with `BLMOVE q:<pool> processing:<worker_id>` (and remove from it after
+    `/done`) instead of BLPOP, so a popped task is never invisible (also fixes issue 8). Optionally add
+    a per-process `run_id` to the heartbeat so a restarted worker is seen as a new one.
+  - Eisha: in the watchdog, requeue a task still `queued` in the DB that is neither in `q:<pool>` nor
+    in a `processing:*` list (nor in any busy heartbeat) for more than ~2 x the heartbeat expiry; and
+    treat a heartbeat whose `task_id` changed or went idle without a `/done` as a dead task.
+- **Part 3 meanwhile:** the autoscaler now never removes a busy VM (stop/delete only idle ones, by name),
+  so scale-down itself can't cause this.
 
 ---
 

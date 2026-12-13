@@ -46,8 +46,15 @@ Cloud VMs join the tailnet (Tailscale, ephemeral key) and reach the laptop's Red
 | `infra/up.sh` | all of the above in order + the autoscaler in the background | **yes** (confidential VM until it is stopped) |
 | `infra/teardown.sh [--local]` | delete MIG, templates, every `vc-*` VM; list what's left | no |
 | `.venv/bin/python infra/measure_boot.py` | one VM 0 → 1 → 0, time to first heartbeat | **yes** (a few minutes) |
-| `.venv/bin/python infra/autoscaler/autoscaler.py --dry-run` | decide + log only, no gcloud | no |
+| `infra/autoscaler/run.sh start [--dry-run]` / `stop` / `status` | the one way to run the autoscaler in the background (up.sh and teardown.sh use it); it writes its own pid to `infra/.run/autoscaler.pid`; log `infra/.run/autoscaler.log` (or `$AUTOSCALER_LOG`) | live: **yes** (it scales VMs); `--dry-run`: no |
+| `.venv/bin/python infra/autoscaler/autoscaler.py --dry-run` | decide + log only, no gcloud, in the foreground | no |
 | `.venv/bin/python infra/autoscaler/push_dummy_tasks.py --pool public --count 12` | DUMMY tasks for plumbing tests | no |
+| `.venv/bin/python infra/autoscaler/push_dummy.py --pool public --count 20` | STUB tasks (`stub-` ids) for live stub tests; logs the push time to `infra/.run/live_push.log` | no |
+| `.venv/bin/python infra/autoscaler/record_live.py [--out CSV]` / `--status` | row every 2 s (queues, VMs, workers, vCPUs, last decision) + per-task transitions; `--status` = one-line live view | no |
+| `.venv/bin/python infra/autoscaler/plot_live.py` | chart from that CSV only | no |
+| `infra/env_swap.sh stub [SECONDS]` / `restore` / `show` | point `infra/.env` at the stub image for one run, then put it back | no |
+| `infra/kill_switch.sh arm MINUTES` / `disarm` / `status` | detached: after MINUTES runs teardown.sh on its own (teardown.sh disarms it) | no (it deletes) |
+| `infra/gcp/serial_watch.sh VM OUT` | keeps a masked copy of a VM's vc-startup / vc-worker / vc-shutdown serial lines | no |
 | `.venv/bin/python -m unittest infra/autoscaler/test_autoscaler.py` | autoscaler decision tests | no |
 | `.venv/bin/streamlit run dashboard/app.py` | dashboard at http://localhost:8501 (Windows browser) | no |
 
@@ -71,8 +78,10 @@ it creates the bucket once and stops.
   whose heartbeat is fresh (seen in the last 15 s); *size*: VMs asked for (public = the group's
   target size, confidential = VMs started). `(simulated)` = dry-run, nothing real changed.
 - decision lines, also stored as events: `scale` = size changed (old → new and why), `hold` = load
-  dropped and the 60 s wait before shrinking started (or was cancelled), `cap` = held back by the
-  28-vCPU limit, `error` = a gcloud call failed (the loop keeps going).
+  dropped and the 60 s wait before shrinking started (or was cancelled), or a shrink was held back because
+  the VMs are busy / tasks are still queued, `cap` = held back by the 28-vCPU limit, `error` = a gcloud
+  call failed (the loop keeps going). A shrink names the VMs it removed ("removed idle by name: ...");
+  it never removes a VM whose worker is busy.
 
 **`measure_boot.py`**: the bar fills with elapsed time vs the 15-minute timeout; the text shows the
 VM's state (`PROVISIONING`, `STAGING`, `RUNNING`) then "waiting for its worker heartbeat".
@@ -90,10 +99,13 @@ component doesn't exist yet. It never shows made-up rows.
 
 ## How the VMs start (`gcp/startup.sh`)
 
-Runs as root on every boot: install Docker → install Tailscale and join as `vc-pub-<id>` /
+Runs as root on every boot (the worker container uses `--restart on-failure`, so Docker never restarts an
+old worker by itself at boot; only this script starts one): install Docker → install Tailscale and join as `vc-pub-<id>` /
 `vc-conf-<n>` → check the laptop's Redis is reachable → pull `WORKER_IMAGE` → run it with
 `--pool public|confidential --id <vm name>` against `LAPTOP_TS_IP` (Redis 6379, API 8000, MinIO 9000).
 Watch it: `gcloud compute instances get-serial-port-output <vm> --zone asia-south1-a | grep vc-startup`.
+The worker's own log lines are copied to the serial console as `vc-worker: ...` (password masked), and the
+containers present at boot are logged as `container at boot: ...`.
 `gcp/shutdown.sh` gives the worker 25 s to stop cleanly (Spot preemption gives 30 s).
 Settings and secrets travel as instance metadata, which anyone with compute access to the project
 can read. That's acceptable for this student project, but don't reuse these passwords elsewhere.

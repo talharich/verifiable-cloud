@@ -125,5 +125,126 @@ class TickTests(unittest.TestCase):
         self.assertEqual(len(s.sink.samples), 15)              # 3 pools x 5 ticks
 
 
+def hb(name, state, pool="public"):
+    return {"worker_id": name, "pool": pool, "state": state, "task_id": "t" if state == "busy" else None}
+
+
+class VictimTests(unittest.TestCase):
+    """Scale-down safety: only idle VMs are removed, by name; busy ones never."""
+
+    VMS = [("vc-public-a", "RUNNING"), ("vc-public-b", "RUNNING"), ("vc-public-c", "RUNNING")]
+
+    def test_never_picks_busy(self):
+        hbs = [hb("vc-public-a", "busy"), hb("vc-public-b", "idle"), hb("vc-public-c", "idle")]
+        victims, busy = A.idle_victims(self.VMS, hbs, "public", 3)
+        self.assertEqual(sorted(victims), ["vc-public-b", "vc-public-c"])
+        self.assertEqual(busy, ["vc-public-a"])
+
+    def test_stub_prefix_maps_to_vm_name(self):
+        hbs = [hb("stub-vc-public-a", "busy"), hb("stub-vc-public-b", "idle"), hb("stub-vc-public-c", "idle")]
+        victims, busy = A.idle_victims(self.VMS, hbs, "public", 1)
+        self.assertEqual(len(victims), 1)
+        self.assertNotIn("vc-public-a", victims)
+
+    def test_booting_and_heartbeatless_go_first(self):
+        vms = [("vc-public-a", "RUNNING"), ("vc-public-b", "STAGING"), ("vc-public-c", "RUNNING")]
+        hbs = [hb("vc-public-a", "idle")]                       # c RUNNING without heartbeat, b still booting
+        victims, _ = A.idle_victims(vms, hbs, "public", 2)
+        self.assertEqual(victims, ["vc-public-b", "vc-public-c"])
+
+    def test_other_pool_heartbeats_ignored(self):
+        hbs = [hb("vc-public-a", "busy", pool="confidential")]   # same name, wrong pool: not a public worker
+        victims, busy = A.idle_victims(self.VMS[:1], hbs, "public", 1)
+        self.assertEqual((victims, busy), (["vc-public-a"], []))
+
+
+class ScaleDownTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        A.gcloud = lambda args, cfg, **kw: self.calls.append(args) or type("P", (), {"stdout": "", "returncode": 0})()
+
+    def live(self, size, vms):
+        s = make()
+        s.dry, s.cfg = False, {"ZONE": "z"}
+        s.read_sizes = lambda: None                             # sizes as set below, no gcloud reads
+        s.pub.size = size
+        s.public_vms = lambda: vms
+        return s
+
+    def down(self, s, queues, hbs):
+        run_tick(s, queues, hbs, 1000)                          # cooldown starts
+        run_tick(s, queues, hbs, 1061)                          # cooldown over: remove
+
+    def test_deletes_idle_by_name_never_resize_down(self):
+        vms = [("vc-public-a", "RUNNING"), ("vc-public-b", "RUNNING"), ("vc-public-c", "RUNNING")]
+        s = self.live(3, vms)
+        self.down(s, {"public": 0}, [hb("stub-vc-public-a", "busy"), hb("stub-vc-public-b", "idle"),
+                                     hb("stub-vc-public-c", "idle")])
+        self.assertEqual(s.pub.size, 1)
+        self.assertFalse(any("resize" in c for c in self.calls))
+        dels = [c for c in self.calls if "delete-instances" in c]
+        self.assertEqual(len(dels), 1)
+        self.assertIn("--instances=vc-public-b,vc-public-c", dels[0])
+        reason = s.sink.events[-1][1]["reason"]
+        self.assertIn("removed idle by name: vc-public-b, vc-public-c", reason)
+
+    def test_all_busy_keeps_everything(self):
+        s = make(tpw=2)                                         # 3 busy, 2 tasks/worker -> want 2 < 3
+        s.dry, s.cfg, s.read_sizes = False, {"ZONE": "z"}, (lambda: None)
+        s.pub.size = 3
+        s.public_vms = lambda: [(f"vc-public-{c}", "RUNNING") for c in "abc"]
+        self.down(s, {"public": 0}, [hb(f"vc-public-{c}", "busy") for c in "abc"])
+        self.assertEqual(s.pub.size, 3)
+        self.assertEqual(self.calls, [])
+        kind, kw = s.sink.events[-1]
+        self.assertEqual(kind, "hold")
+        self.assertIn("busy", kw["reason"])
+
+    def test_deferred_while_queue_not_empty(self):
+        vms = [(f"vc-public-{c}", "RUNNING") for c in "abcd"]
+        s = self.live(4, vms)                                   # 1 busy + 2 queued -> want 3 < 4
+        self.down(s, {"public": 2}, [hb("vc-public-a", "busy")] + [hb(f"vc-public-{c}", "idle") for c in "bcd"])
+        self.assertEqual(s.pub.size, 4)
+        self.assertEqual(self.calls, [])
+        self.assertIn("deferred", s.sink.events[-1][1]["reason"])
+
+    def test_scale_up_still_resizes(self):
+        s = self.live(0, [])
+        run_tick(s, {"public": 3}, [], 1000)
+        self.assertEqual(s.pub.size, 3)
+        self.assertTrue(any("resize" in c and "--size=3" in c for c in self.calls))
+
+    def test_confidential_stops_only_idle_by_name(self):
+        s = make(conf_max=2)
+        s.dry, s.cfg, s.read_sizes = False, {"ZONE": "z"}, (lambda: None)
+        s.conf.size = 2
+        s.conf_vms = [("vc-conf-1", "RUNNING"), ("vc-conf-2", "RUNNING")]
+        self.down(s, {"confidential": 0}, [hb("stub-vc-conf-1", "busy", "confidential"),
+                                           hb("stub-vc-conf-2", "idle", "confidential")])
+        stops = [c for c in self.calls if c[:2] == ["compute", "instances"] and "stop" in c]
+        self.assertEqual(len(stops), 1)
+        self.assertIn("vc-conf-2", stops[0])
+        self.assertNotIn("vc-conf-1", stops[0])
+        self.assertEqual(s.conf.size, 1)
+
+
+class PidFileTests(unittest.TestCase):
+    def test_pidfile_is_own_pid_and_released(self):
+        import os, tempfile
+        old = A.PIDF
+        with tempfile.TemporaryDirectory() as d:
+            A.PIDF = Path(d) / "autoscaler.pid"
+            try:
+                A.claim_pidfile()
+                self.assertEqual(A.PIDF.read_text(), str(os.getpid()))
+                A.release_pidfile()
+                self.assertFalse(A.PIDF.exists())
+                A.PIDF.write_text("999999999")                  # stale pid: not an autoscaler, so reclaimed
+                A.claim_pidfile()
+                self.assertEqual(A.PIDF.read_text(), str(os.getpid()))
+            finally:
+                A.PIDF = old
+
+
 if __name__ == "__main__":
     unittest.main()
