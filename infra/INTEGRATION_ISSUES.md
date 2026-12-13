@@ -5,22 +5,59 @@ nothing newer pushed). Part 3 did not edit control/, worker/, guests/ or demo/. 
 what Part 3 expects and the smallest fix suggested. Workarounds on Part 3's side are noted, so
 nothing here blocks the local private-pool demo unless it says so.
 
-| # | Owner | Severity | Short |
-|---|---|---|---|
-| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend |
-| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it |
-| 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) |
-| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) |
-| 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` |
-| 6 | Eisha | minor | `api_url` / docs say port 8001; laptop compose and VM firewall use 8000 |
-| 7 | Eisha | minor | no Dockerfile / requirements file in control/ |
-| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) |
-| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet |
-| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it |
-| 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand |
-| 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time |
-| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold |
-| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) |
+| # | Owner | Severity | Short | Status (checked 2026-12-13) |
+|---|---|---|---|---|
+| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | open: fixed on branch `part1-integration-fixes` (be811f4), not on main |
+| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | open: lock files committed on the Part 1 branch (4e7db44); one shared image not built yet |
+| 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) | **partly** (main 12acb23): machine-only rates; should be all-in: public 0.1024, confidential 0.1501, private 0.1693 |
+| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **partly**: control side fixed on main (12acb23); worker side only on the Part 1 branch (66b2f28) |
+| 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` | **fixed 2026-12-13** (main 12acb23): MinIO + `vc-blobs` |
+| 6 | Eisha | minor | `api_url` / docs say port 8001; laptop compose and VM firewall use 8000 | **fixed 2026-12-13** (main 12acb23) |
+| 7 | Eisha | minor | no Dockerfile / requirements file in control/ | **fixed 2026-12-13** (main 12acb23) |
+| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) | open: fixed on the Part 1 branch (4b94605, BLMOVE), not on main |
+| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet | open: done on the Part 1 branch (5874ee9, c767074, 18d1a65), not on main |
+| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | open: fixed on the Part 1 branch (9e01916), not on main; image not rebuilt |
+| 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand | **fixed 2026-12-13** (main 12acb23) |
+| 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time | **fixed 2026-12-13** (main 12acb23) |
+| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | open: not addressed; new real number on the Part 1 branch: safety check 67.2 s wall (1 segment) |
+| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | open: Part 2 side not addressed (filed after her fixes); Part 1 BLMOVE covers only a worker that restarts with the same id |
+| 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | open: `bench/check_results.py` fails on 5 files (2026-12-13) |
+| 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | open (filed 2026-12-13) |
+| 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM gets the one Redis password; task messages carry `enc_key_b64`, so a public VM can read private/confidential job keys | open (filed 2026-12-13) |
+
+## Status check, 2026-12-13 (Part 3)
+
+`git fetch` at 13:00: `origin/main` has Eisha's PR #5 (`12acb23`, merged into part3-infra locally as
+`f1bd061`). Her summary `docs/part2-integration-fixes.md` is only on `origin/part2-integration-fixes`
+(`ea95245`), not on main. Part 1's fixes are on `origin/part1-integration-fixes` (10 commits, not merged,
+not built: per #2 the image is built once, after it is on main).
+
+Verified on part3-infra + main (local compose, stub worker, control-api built from Eisha's pinned
+`control/requirements.txt`):
+- **#5 fixed:** `control/config.yaml` = MinIO `http://localhost:9000`, bucket `vc-blobs`, keys empty (set via
+  env or Part 3's generated config); SeaweedFS and `control/s3.json` removed. Part 1's S3 backend reads
+  `S3_ENDPOINT` / `S3_BUCKET` / `AWS_*`, so it uses the same MinIO + bucket whenever Part 3 passes them.
+  Note: `blob_backend` still defaults to `local`; control plane and workers must switch to `s3` together.
+- **#6 fixed:** `api_url: http://localhost:8000`; `GET :8000/metrics` 200. Part 3 no longer overrides api_url.
+- **#7 fixed:** `control/requirements.txt` (pinned); Eisha's 19 tests pass with exactly those versions
+  (`pytest control/tests`: 19 passed); `infra/control-api/Dockerfile` now installs from it.
+- **#11 fixed:** live: low job `j_ed5feb8f` queued on q:public -> `POST /jobs/{id}/cancel` -> HTTP 200,
+  `removed_from_queue: 1`, q:public 0, job `cancelled`; again -> `changed: false`; unknown job -> 404.
+- **#12 fixed:** live: event posted with `ts` = 1 h ago is stored 3600 s in the past. The autoscaler now
+  sends `ts` (top level) instead of `data.decided_at`; the dashboard only reads `decided_at` for older events.
+- **#3 partly:** public 0.0966 (e2-standard-4 Spot) and confidential 0.142 (c2d-standard-4 0.1199 + SEV
+  0.0219) are the machine-only prices this file listed. **Decision (Part 3 owner, 2026-12-13): job cost is
+  all-in, machine + external IP + 20 GB pd-balanced disk.** Eisha, please set `rates_usd_per_hour` to:
+  - public: **0.1024** = 0.0966 machine (Spot) + 0.0025 Spot external IP + 0.0033 disk
+  - confidential: **0.1501** = 0.1199 machine + 0.0219 AMD SEV (4 x 0.005479) + 0.0050 external IP + 0.0033 disk
+  - private: **0.1693** = 0.1610 on-demand e2-standard-4 equivalent + 0.0050 external IP + 0.0033 disk
+  (same asia-south1 catalog prices as above, effective 2026-12-11; the SEV per-GB part is still unconfirmed).
+- **#4 partly:** `GET /jobs/{id}` has `dev_mode` (null until workers send it; checked live); vc-worker
+  sends it only on the Part 1 branch (`66b2f28`).
+- **#14 open:** `control/leases.py` unchanged: a task popped by a worker that dies before the watchdog
+  sees it busy still stays `queued` forever; a worker restarted under the same id is caught only by the
+  lease. Part 1's BLMOVE (`4b94605`, branch only) requeues `processing:<id>` when a worker with the same
+  id starts again; a worker that never comes back still needs the watchdog to read `processing:*`.
 
 ---
 
@@ -209,6 +246,61 @@ nothing here blocks the local private-pool demo unless it says so.
     treat a heartbeat whose `task_id` changed or went idle without a `/done` as a dead task.
 - **Part 3 meanwhile:** the autoscaler now never removes a busy VM (stop/delete only idle ones, by name),
   so scale-down itself can't cause this.
+
+### 15. Dev-mode and unlabelled data in `bench/results/` (Part 1; Eisha's part done)
+
+- **Rule (Part 3 owner):** `bench/results/` holds real proofs only. Fake, stub and dev-mode data go to
+  `infra/results/`. `bench/check_results.py` enforces it: a CSV fails if a row has fake/stub/dev workers,
+  `dev_mode` true or unknown, `mode=dev`, or no dev-mode label at all.
+- **Run 2026-12-13 on part3-infra (= main + Part 3):** 7 CSVs, 5 fail, all from Part 1 commits:
+  ```
+  FAIL day1_hashloop.csv          12 of 17 rows: mode=dev
+  FAIL e2e_tasks.csv              39 of 51 rows: mode=dev
+  FAIL split_merge_steps.csv      61 of 80 rows: mode=dev
+  FAIL e5_laptop_preview.csv       2 of 2 rows: no dev-mode label (the script unsets RISC0_DEV_MODE, so
+  FAIL e5_laptop_preview_status.csv 9 of 9 rows: no dev-mode label    the runs are real, but the file doesn't say)
+  ```
+  Logs: `bench/results/logs/agent_safety_dev.log` and `e2e_dev_worker_*.log` are dev-mode runs too.
+- **Part 1's branch `part1-integration-fixes` adds more** (dev rows in `e2e_tasks.csv`, 7 new
+  `logs/e2e_dev_worker_*.log`). **Change the paths before merging it.**
+- **Smallest fix (Part 1):** write dev-mode rows and logs to a separate place (e.g. `worker/results/dev/` or
+  `infra/results/`) and keep only `mode=real` rows in `bench/results/`; add `mode` (or `dev_mode`) to the two
+  E5 preview summaries. Part 3 does not edit Part 1's data files.
+- **Eisha (done by Part 3, 2026-12-13):** `e3_dry.csv` (fake workers) moved to `infra/results/e3_dry.csv`
+  (label `workers=fake` kept), `bench/e3_dry.py` now writes there. `docs/part2-status-and-integration.md`
+  still names the old path.
+
+### 16. Blob keys carry no pool: S3 access can't be limited per pool (Part 1 + Eisha)
+
+- **Goal (Part 3):** one MinIO user per pool (private, confidential, public), each allowed only its pool's
+  prefix in `vc-blobs`; a public Spot VM gets only the public user's keys.
+- **Why it can't be done today:** every object of every job is `jobs/<job_id>/...`, whatever its pool:
+  - control plane: `control/graph.py` `input_key` / `seg_key` / `rcpt_key` (lines 9-11), the execute
+    `output_key` `jobs/<id>/journal.bin` (25), finalize `jobs/<id>/receipt.bin` (122), `delete_prefix(f"jobs/{id}/")`;
+  - worker (branch `part1-integration-fixes`): `vc-worker.rs` builds `jobs/{job}/seg/{i}.bin` (line 142) and
+    `jobs/{job_id}/journal.bin` (116-117) itself, from the job id only (contracts addition 5).
+  A MinIO policy can only match key prefixes, and nothing in the key says which pool owns it.
+- **Smallest fix:** put the pool first: `<pool>/jobs/<job_id>/...` (e.g. `public/jobs/j_12/seg/3.bin`).
+  Eisha: the three key functions + `delete_prefix`; Part 1: build seg/journal keys from the task's `pool`
+  field (or take a `prefix` in the execute task message); both: update contract 2 + addition 5. A job's
+  tasks all run in `job.pool`, so one prefix per job is enough. Then Part 3 creates the three users with
+  `s3:GetObject/PutObject/DeleteObject` on `arn:aws:s3:::vc-blobs/<pool>/*` (+ ListBucket with that prefix),
+  keys in `infra/.env` only, and gives each VM only its pool's keys.
+- Part 3 is not working around this (no per-job copies, no proxy).
+
+### 17. Every VM can read every queue, including per-job encryption keys (Part 3; Part 1 to check)
+
+- **Found 2026-12-13 while checking #16:** all VMs get the same `REDIS_PASSWORD` (`gcp/startup.sh`
+  `REDIS_URL`), so a public Spot VM can `LRANGE q:private` / `q:confidential`. Those messages carry
+  `enc_key_b64` (contract 2), the AES key of high/medium jobs. With it and blob access (any S3 key today,
+  see #16) the encrypted input and segments can be decrypted. Per-pool S3 users alone would not stop
+  this: the key travels through Redis.
+- **Smallest fix (Part 3, infra):** Redis 7 ACL users per pool, e.g. user `public` allowed only
+  `~q:public ~processing:* ~worker:*` with the list/string commands a worker needs (BLMOVE, LMOVE, LREM,
+  SET, DEL...), the control plane keeping the default user; VMs get only their pool's Redis user.
+  Part 1: confirm the full list of keys and commands vc-worker uses (the worker id prefix in
+  `processing:<id>` / `worker:<id>` could be tightened to `~processing:vc-public-*`).
+- Not done yet: waiting for the Part 3 owner's go (it changes compose Redis and the VM metadata).
 
 ---
 

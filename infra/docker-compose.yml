@@ -66,7 +66,10 @@ services:
   # plus the values below (run it before `docker compose up`; up.sh does). DB: infra/.run/control-data/vc.db.
   # Port 8000 (Eisha's laptop used 8001 only because 8000 was taken there; Windows Firewall allows 8000).
   control-api:
-    build: ./control-api
+    build:
+      context: ./control-api
+      additional_contexts:
+        control: ../control          # for control/requirements.txt (Part 2's pinned versions)
     environment:
       VC_CONFIG: /config/control.yaml
     volumes:
