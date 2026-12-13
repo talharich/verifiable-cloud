@@ -16,7 +16,7 @@ use risc0_zkvm::{
     sha::{Digest, Digestible},
     Assumptions, ExecutorEnv, ExecutorImpl, ExitCode, FakeReceipt, InnerReceipt, Journal, MaybePruned,
     NullSegmentRef, Output, ProverOpts, ProverServer, Receipt, ReceiptClaim, Segment, SegmentReceipt,
-    SegmentRef, SuccinctReceipt, VerifierContext,
+    SegmentRef, SuccinctReceipt, SystemState, VerifierContext,
 };
 use std::rc::Rc;
 
@@ -156,4 +156,70 @@ where
         level = next;
     }
     Ok(level.pop().unwrap().0)
+}
+
+// ---- Integration issue 18: a task can run twice (BLMOVE + the watchdog's requeue). Before doing the work,
+// prove / join / finalize check whether their output already exists and is valid; these say whether it is.
+
+/// Dev mode: risc0's DevModeProver gives exactly this fake receipt for every prove+lift and every join
+/// (empty seal, hashfn "fake", every digest zero), so in dev mode "valid" means exactly that shape.
+fn fake_shape(r: &Succinct) -> Result<()> {
+    ensure!(
+        r.hashfn == "fake" && r.seal.is_empty() && r.claim.digest() == Digest::ZERO
+            && r.control_id == Digest::ZERO && r.verifier_parameters == Digest::ZERO,
+        "not the dev-mode fake receipt"
+    );
+    Ok(())
+}
+
+/// Same field order as `risc0_zkvm::Segment` (bincode reads fields in order). Used only to read the
+/// executor's claim for the segment (pre/post state roots), which risc0-zkvm keeps crate-private.
+#[derive(serde::Deserialize)]
+struct SegmentClaimView {
+    _index: u32,
+    inner: risc0_circuit_rv32im::execute::Segment,
+    _output: Option<Output>,
+}
+
+/// Is `r` a valid lifted receipt for the segment whose (decrypted) blob is `segment`?
+/// Real mode: the seal verifies (`verify_integrity`) and the claim is the one proving this segment
+/// gives: same pre and post state roots (memory Merkle roots at the start and end of the segment), exit
+/// code kind, input and output digests, built exactly as risc0's `decode_from_seal_v2` builds them.
+pub fn check_segment_receipt(segment: &[u8], r: &Succinct) -> Result<()> {
+    if dev_mode() {
+        return fake_shape(r);
+    }
+    r.verify_integrity().map_err(|e| anyhow!("receipt does not verify: {e}"))?;
+    let want = bincode::deserialize::<SegmentClaimView>(segment).context("segment blob")?.inner.claim;
+    let c = r.claim.as_value().map_err(|_| anyhow!("receipt claim is pruned"))?;
+    ensure!(
+        matches!(c.exit_code, ExitCode::SystemSplit) == want.terminate_state.is_none(),
+        "exit code {:?} does not fit this segment", c.exit_code
+    );
+    let post = if matches!(c.exit_code, ExitCode::Halted(_)) { Digest::ZERO } else { want.post_state };
+    ensure!(c.pre.digest() == SystemState { pc: 0, merkle_root: want.pre_state }.digest(), "pre state differs (a receipt for another segment)");
+    ensure!(c.post.digest() == SystemState { pc: 0, merkle_root: post }.digest(), "post state differs (a receipt for another segment)");
+    ensure!(c.input.digest() == want.input, "input digest differs");
+    ensure!(c.output.digest() == want.output.unwrap_or_default(), "output digest differs");
+    Ok(())
+}
+
+/// Is `r` a valid join of `left` and `right`? Real mode: the seal verifies and the claim is exactly
+/// `left.claim.join(right.claim)` (what risc0's join proves: left's pre state to right's post state).
+pub fn check_join_receipt(left: &Succinct, right: &Succinct, r: &Succinct) -> Result<()> {
+    if dev_mode() {
+        return fake_shape(r);
+    }
+    r.verify_integrity().map_err(|e| anyhow!("receipt does not verify: {e}"))?;
+    let want = left.claim.join(&right.claim).map_err(|e| anyhow!("left/right claims: {e}"))?;
+    ensure!(r.claim.digest() == want.digest(), "claim is not the join of left and right");
+    Ok(())
+}
+
+/// Is `r` this job's final receipt? Its journal is the job's journal and it verifies against the image ID
+/// (a FakeReceipt verifies only with dev mode on, so a real worker never accepts a dev-mode receipt).
+pub fn check_final_receipt(r: &Receipt, journal: &[u8], image_id: Digest) -> Result<()> {
+    ensure!(r.journal.bytes == journal, "journal differs from the job's journal");
+    r.verify(image_id).map_err(|e| anyhow!("receipt does not verify: {e}"))?;
+    Ok(())
 }

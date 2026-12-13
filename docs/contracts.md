@@ -126,3 +126,21 @@ jobs/<job_id>/journal.bin, which becomes <pool>/jobs/<job_id>/journal.bin.
 - Deleting a job's blobs: delete the prefix <pool>/jobs/<job_id>/.
 - Why: a storage user can then be limited to one pool's prefix (e.g. s3:GetObject/PutObject/DeleteObject on
   arn:aws:s3:::vc-blobs/public/*), so a public VM holds no credentials for private or confidential blobs.
+
+### 13. A task can run twice: prove, join and finalize are idempotent; "skipped_existing" (integration issue 18)
+With BLMOVE (issue 8) and the lease watchdog's requeue (issue 14) the same task message can be handled twice, even
+by two workers at once. Before doing the work, prove, join and finalize read their output_key. If it exists and is
+valid, the worker skips the work and reports status "ok" with the same output_key and an optional
+"skipped_existing": true in the task result (contract 3). The field is left out when the work was done.
+Valid means:
+- prove: a SuccinctReceipt<ReceiptClaim> whose seal verifies and whose claim is the one proving that segment gives
+  (same pre and post state roots, exit code kind, input and output digests as the segment blob's executor claim);
+- join: a SuccinctReceipt whose seal verifies and whose claim is exactly left.claim joined with right.claim;
+- finalize: a Receipt whose journal is the job's journal (<pool>/jobs/<job_id>/journal.bin) and that verifies
+  against the program's image ID. finalize checks this before reading the root, so it also works after the
+  control plane has deleted the job's other blobs.
+A dev-mode worker (RISC0_DEV_MODE=1) accepts only risc0's dev-mode fake receipt shape; a real worker never accepts
+a fake receipt (it does not verify). Anything else (missing, unreadable, corrupt, another segment's receipt) is
+redone and overwritten. Both runs of a duplicate write the same valid output (puts are atomic), so the control
+plane can take the first result for a task and ignore later ones. execute is not skipped: running it again
+rewrites the same segments (new encryption nonces) and journal.

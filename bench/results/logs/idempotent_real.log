@@ -1,0 +1,51 @@
+== idempotent real | job j_idem_real_20261213-171726 | loops=5 po2=16 pool=private
+   execute: 2 segments
+   prove 0                               39.215s  status=ok skipped_existing=None
+   prove 0 again                          0.016s  status=ok skipped_existing=True
+   prove 1                               38.523s  status=ok skipped_existing=None
+   prove 1 again                          0.016s  status=ok skipped_existing=True
+   join 0:1                              21.301s  status=ok skipped_existing=None
+   join 0:1 again                         0.016s  status=ok skipped_existing=True
+   finalize                               0.015s  status=ok skipped_existing=None
+   finalize again                         0.015s  status=ok skipped_existing=True
+   -- corrupted outputs must be redone (then skipped once valid again)
+   prove 0 after flipped byte            31.996s  status=ok skipped_existing=None
+   prove 0 again                          0.015s  status=ok skipped_existing=True
+   prove 0 after truncation              32.299s  status=ok skipped_existing=None
+   prove 0 again                          0.015s  status=ok skipped_existing=True
+   prove 0 holding segment 1's receipt    34.802s  status=ok skipped_existing=None
+   prove 0 again                          0.016s  status=ok skipped_existing=True
+   root join after flipped byte          24.502s  status=ok skipped_existing=None
+   root join again                        0.018s  status=ok skipped_existing=True
+   finalize after flipped byte            0.028s  status=ok skipped_existing=None
+   finalize again                         0.015s  status=ok skipped_existing=True
+   worker log: "exists but is not valid" lines: 5
+   vc-verify | VALID
+   vc-verify | program : hash_loop
+   vc-verify | kind    : succinct
+   vc-verify | output  : {"hash":"376da11fe3ab3d0eaaddb418ccb49b5426d5c2504f526f7766580f6e45984e3b","loops":5}
+   vc-verify | journal : 05000000370000006d000000a10000001f000000e3000000ab0000003d0000000e000000aa000000dd000000b400000018000000cc000000b40000009b0000005400000026000000d5000000c2000000500000004f000000520000006f0000007700000066000000580000000f0000006e00000045000000980000004e0000003b000000
+== IDEMPOTENT PASS (real): 2 segments; first pass + repeats 100.7s; rows in /home/hp/verifiable-cloud/bench/results/idempotent_tasks.csv
+	Command being timed: "worker/tests/idempotent.sh real 5 16 private"
+	User time (seconds): 2360.97
+	System time (seconds): 29.49
+	Percent of CPU this job got: 1039%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:50.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1482196
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3953033
+	Voluntary context switches: 122025
+	Involuntary context switches: 103386
+	Swaps: 0
+	File system inputs: 48
+	File system outputs: 10496
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

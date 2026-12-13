@@ -89,6 +89,13 @@ If it at least contains a `task_id`, an `error` result is reported for it.
 - `program` must be a name in `programs.json`. The worker checks that the ELF still hashes to the
   listed image ID, and refuses to run if programs.json is stale.
 
+**Running a task twice is safe** (contracts addition 13, integration issue 18): before doing the work, prove,
+join and finalize check their `output_key`; if it already exists and is valid (seal verifies and the claim is
+the one this task would prove: same segment pre/post state, or left joined with right; finalize: journal
+matches and the receipt verifies against the image ID), the work is skipped and the result carries
+`"skipped_existing": true` (checked in a few ms). A corrupt or wrong output is redone and overwritten. Dev mode
+accepts only its own fake receipts. Test: `tests/idempotent.sh dev|real [loops] [po2] [pool]`.
+
 Result (contract 3): `status` is `"ok"` or `"error"` (with `error` text); `started_at`/`ended_at`
 are Unix seconds (float). The report is retried 3 times. If all attempts fail, the worker logs
 `GAVE UP` and moves on, so the control plane should treat a task with no result as failed after a

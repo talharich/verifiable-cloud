@@ -67,6 +67,10 @@ struct TaskResult {
     error: Option<String>,
     /// Contract addition 9: true when this worker runs with RISC0_DEV_MODE (fake receipts).
     dev_mode: bool,
+    /// Contract addition 13 (issue 18): Some(true) when the output already existed and checked out, so the
+    /// work was skipped. Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    skipped_existing: Option<bool>,
 }
 
 /// Contract 4 heartbeat.
@@ -85,6 +89,16 @@ struct Outcome {
     output_key: Option<String>,
     segments: Option<usize>,
     cycles: Option<u64>,
+    skipped_existing: bool,
+}
+
+impl Outcome {
+    fn wrote(key: &str) -> Self {
+        Outcome { output_key: Some(key.to_string()), segments: None, cycles: None, skipped_existing: false }
+    }
+    fn skipped(key: &str) -> Self {
+        Outcome { skipped_existing: true, ..Self::wrote(key) }
+    }
 }
 
 struct Worker {
@@ -131,6 +145,24 @@ impl Worker {
         Ok(format!("{}journal.bin", Self::job_prefix(t)?))
     }
 
+    /// Integration issue 18: the same task can run twice (BLMOVE + the watchdog's requeue). If `out` already
+    /// exists and `check` accepts it, the work is skipped. Missing or unreadable: do the work. Present but not
+    /// valid (corrupt, another segment's, a dev-mode receipt on a real worker...): do the work and overwrite it.
+    fn existing_ok(&self, out: &str, check: impl FnOnce(&[u8]) -> Result<()>) -> bool {
+        let t0 = std::time::Instant::now();
+        let Ok(bytes) = self.blobs.get(out) else { return false };
+        match check(&bytes) {
+            Ok(()) => {
+                log(format!("  {out} already exists and is valid (checked in {:.3}s): skipping the work", t0.elapsed().as_secs_f64()));
+                true
+            }
+            Err(e) => {
+                log(format!("  {out} exists but is not valid ({e:#}): doing the work again and overwriting it"));
+                false
+            }
+        }
+    }
+
     fn run(&self, t: &Task) -> Result<Outcome> {
         Self::job_prefix(t)?; // refuse a bad pool / job_id before any work, not after a long prove
         match t.kind.as_str() {
@@ -168,6 +200,7 @@ impl Worker {
             output_key: Some(t.output_key.clone().unwrap_or_else(|| format!("{prefix}seg/"))),
             segments: Some(summary.segments),
             cycles: Some(summary.total_cycles),
+            skipped_existing: false,
         })
     }
 
@@ -179,6 +212,9 @@ impl Worker {
             Some(key) => crypto::decrypt(key, &raw)?,
             None => raw,
         };
+        if self.existing_ok(out, |b| zk::check_segment_receipt(&raw, &bincode::deserialize::<zk::Succinct>(b)?)) {
+            return Ok(Outcome::skipped(out));
+        }
         let seg: risc0_zkvm::Segment = bincode::deserialize(&raw).context("segment blob is not a Segment")?;
         let mut sr = zk::prove_segment(self.prover.as_ref(), &seg)?;
         if zk::is_final_segment(&sr) {
@@ -187,16 +223,19 @@ impl Worker {
         }
         let lifted = zk::lift(self.prover.as_ref(), &sr)?;
         self.blobs.put(out, &bincode::serialize(&lifted)?)?;
-        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+        Ok(Outcome::wrote(out))
     }
 
     fn join(&self, t: &Task) -> Result<Outcome> {
         let out = need(&t.output_key, "output_key", "join")?;
         let a: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.left_key, "left_key", "join")?)?)?;
         let b: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.right_key, "right_key", "join")?)?)?;
+        if self.existing_ok(out, |r| zk::check_join_receipt(&a, &b, &bincode::deserialize::<zk::Succinct>(r)?)) {
+            return Ok(Outcome::skipped(out));
+        }
         let j = zk::join(self.prover.as_ref(), &a, &b)?;
         self.blobs.put(out, &bincode::serialize(&j)?)?;
-        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+        Ok(Outcome::wrote(out))
     }
 
     fn finalize(&self, t: &Task) -> Result<Outcome> {
@@ -206,12 +245,16 @@ impl Worker {
             .find(|e| e.name == t.program)
             .ok_or_else(|| anyhow!("program {:?} not in programs.json", t.program))?;
         let image_id = programs::parse_image_id(&entry.image_id)?;
-        let root: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.input_key, "input_key", "finalize")?)?)?;
         let journal = self.blobs.get(&Self::journal_key(t)?)?;
+        // Checked before reading the root: once a job is done the control plane may have deleted it.
+        if self.existing_ok(out, |r| zk::check_final_receipt(&bincode::deserialize::<risc0_zkvm::Receipt>(r)?, &journal, image_id)) {
+            return Ok(Outcome::skipped(out));
+        }
+        let root: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.input_key, "input_key", "finalize")?)?)?;
         let receipt = zk::finalize(root, journal, image_id)?;
         self.blobs.put(out, &bincode::serialize(&receipt)?)?;
         log("  finalize: receipt verified against image ID");
-        Ok(Outcome { output_key: Some(out.to_string()), segments: None, cycles: None })
+        Ok(Outcome::wrote(out))
     }
 }
 
@@ -332,7 +375,7 @@ fn main() -> Result<()> {
                 if let Some(tid) = serde_json::from_str::<serde_json::Value>(&msg).ok().and_then(|v| v["task_id"].as_str().map(String::from)) {
                     let now = now_secs();
                     report(&control, &TaskResult { task_id: tid, status: "error", worker_id: id.clone(), pool: pool.clone(),
-                        started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")), dev_mode: zk::dev_mode() });
+                        started_at: now, ended_at: now, output_key: None, segments: None, cycles: None, error: Some(format!("bad task message: {e}")), dev_mode: zk::dev_mode(), skipped_existing: None });
                 }
                 done_with_msg(&mut con);
                 continue;
@@ -353,14 +396,15 @@ fn main() -> Result<()> {
         let ended_at = now_secs();
         let result = match res {
             Ok(o) => {
-                log(format!("  ok in {:.2}s -> {}", ended_at - started_at, o.output_key.as_deref().unwrap_or("-")));
+                log(format!("  ok in {:.2}s -> {}{}", ended_at - started_at, o.output_key.as_deref().unwrap_or("-"), if o.skipped_existing { " (existing, skipped)" } else { "" }));
                 TaskResult { task_id: task.task_id.clone(), status: "ok", worker_id: worker.id.clone(), pool: worker.pool.clone(),
-                    started_at, ended_at, output_key: o.output_key, segments: o.segments, cycles: o.cycles, error: None, dev_mode: zk::dev_mode() }
+                    started_at, ended_at, output_key: o.output_key, segments: o.segments, cycles: o.cycles, error: None, dev_mode: zk::dev_mode(),
+                    skipped_existing: o.skipped_existing.then_some(true) }
             }
             Err(e) => {
                 log(format!("  FAILED: {e:#}"));
                 TaskResult { task_id: task.task_id.clone(), status: "error", worker_id: worker.id.clone(), pool: worker.pool.clone(),
-                    started_at, ended_at, output_key: None, segments: None, cycles: None, error: Some(format!("{e:#}")), dev_mode: zk::dev_mode() }
+                    started_at, ended_at, output_key: None, segments: None, cycles: None, error: Some(format!("{e:#}")), dev_mode: zk::dev_mode(), skipped_existing: None }
             }
         };
         report(&control, &result);

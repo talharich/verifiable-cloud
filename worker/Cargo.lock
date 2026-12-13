@@ -4658,6 +4658,7 @@ dependencies = [
  "hex",
  "libc",
  "redis",
+ "risc0-circuit-rv32im",
  "risc0-zkvm",
  "rust-s3",
  "serde",

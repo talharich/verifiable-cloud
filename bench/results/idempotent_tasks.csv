@@ -1,0 +1,19 @@
+mode,job,loops,chunk_po2,pool,step,expected,status,skipped_existing,seconds
+real,j_idem_real_20261213-171726,5,16,private,prove 0,work,ok,False,39.215
+real,j_idem_real_20261213-171726,5,16,private,prove 0 again,skip,ok,True,0.016
+real,j_idem_real_20261213-171726,5,16,private,prove 1,work,ok,False,38.523
+real,j_idem_real_20261213-171726,5,16,private,prove 1 again,skip,ok,True,0.016
+real,j_idem_real_20261213-171726,5,16,private,join 0:1,work,ok,False,21.301
+real,j_idem_real_20261213-171726,5,16,private,join 0:1 again,skip,ok,True,0.016
+real,j_idem_real_20261213-171726,5,16,private,finalize,work,ok,False,0.015
+real,j_idem_real_20261213-171726,5,16,private,finalize again,skip,ok,True,0.015
+real,j_idem_real_20261213-171726,5,16,private,prove 0 after flipped byte,work,ok,False,31.996
+real,j_idem_real_20261213-171726,5,16,private,prove 0 again,skip,ok,True,0.015
+real,j_idem_real_20261213-171726,5,16,private,prove 0 after truncation,work,ok,False,32.299
+real,j_idem_real_20261213-171726,5,16,private,prove 0 again,skip,ok,True,0.015
+real,j_idem_real_20261213-171726,5,16,private,prove 0 holding segment 1's receipt,work,ok,False,34.802
+real,j_idem_real_20261213-171726,5,16,private,prove 0 again,skip,ok,True,0.016
+real,j_idem_real_20261213-171726,5,16,private,root join after flipped byte,work,ok,False,24.502
+real,j_idem_real_20261213-171726,5,16,private,root join again,skip,ok,True,0.018
+real,j_idem_real_20261213-171726,5,16,private,finalize after flipped byte,work,ok,False,0.028
+real,j_idem_real_20261213-171726,5,16,private,finalize again,skip,ok,True,0.015
