@@ -19,6 +19,7 @@ for a in "$@"; do
   esac
 done
 mkdir -p "$INFRA_DIR/.run"
+gcloud_login_check || exit 1
 
 echo "=== 1/4 private pool (docker compose)"
 docker info >/dev/null 2>&1 || { echo "Docker is not running (start Docker Desktop; WSL integration on)" >&2; exit 1; }

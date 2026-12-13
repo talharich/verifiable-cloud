@@ -26,6 +26,23 @@ require() {  # require VAR... : fail with a clear message if any is empty (value
 
 gc() { gcloud "$@" --project="$PROJECT_ID" --quiet; }
 
+# Preflight before anything that will call gcloud unattended (live autoscaler, up.sh, kill switch):
+# refuse if the login can't mint a token, and always say when the login file was last refreshed.
+# (A university Workspace login can expire; the token itself is never printed.)
+gcloud_login_check() {
+  local f="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/credentials.db" when
+  if [[ -f "$f" ]]; then
+    when="login file last refreshed $(date -r "$f" '+%Y-%m-%d %H:%M') ($(( ($(date +%s) - $(stat -c %Y "$f")) / 60 )) min ago)"
+  else
+    when="no login file at $f"
+  fi
+  if ! gcloud auth print-access-token --quiet >/dev/null 2>&1; then
+    echo "REFUSING TO START: gcloud login is not valid ($when). Run: gcloud auth login" >&2
+    return 1
+  fi
+  echo "gcloud login ok ($when)"
+}
+
 vcpus_of() { echo "${1##*-}"; }   # e2-standard-4 -> 4
 
 confirm() {  # confirm "question" : skipped when ASSUME_YES=1

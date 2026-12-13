@@ -9,6 +9,7 @@
 set -uo pipefail
 INFRA_DIR="$(cd "$(dirname "$0")" && pwd)"
 RUN="$INFRA_DIR/.run"; PIDF="$RUN/kill_switch.pid"; DL="$RUN/kill_switch.deadline"; LOG="$RUN/kill_switch.log"
+source "$INFRA_DIR/lib.sh"   # gcloud_login_check: arming is pointless if the teardown couldn't log in
 ts() { date '+%H:%M:%S'; }
 is_ks() {  # is_ks PID: a live bash running this script's _wait loop
   local a=()
@@ -39,6 +40,7 @@ case "${1:-}" in
   arm)
     m="${2:?usage: kill_switch.sh arm MINUTES}"; [[ "$m" =~ ^[0-9]+$ ]] || { echo "MINUTES must be a number" >&2; exit 2; }
     alive && { echo "already armed (pid $(cat "$PIDF"))"; exit 1; }
+    gcloud_login_check || exit 1
     mkdir -p "$RUN"; echo $(( $(date +%s) + m * 60 )) >"$DL"
     rm -f "$PIDF"
     setsid nohup "$0" _wait >>"$LOG" 2>&1 < /dev/null &

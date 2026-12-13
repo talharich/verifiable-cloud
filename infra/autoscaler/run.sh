@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The ONE way to run the autoscaler in the background: up.sh, live tests and dry-runs all use it,
 # and teardown.sh / kill_switch.sh stop it with it.
-#   infra/autoscaler/run.sh start [--dry-run] [other autoscaler.py args]
+#   infra/autoscaler/run.sh start [--dry-run] [other autoscaler.py args]   (live: refuses without a valid gcloud login)
 #                                 log: $AUTOSCALER_LOG (default infra/.run/autoscaler.log)
 #   infra/autoscaler/run.sh stop  SIGTERM, wait up to 30 s (a tick may be inside a gcloud call), then SIGKILL
 #   infra/autoscaler/run.sh status
@@ -32,6 +32,7 @@ case "${1:-}" in
     shift
     running="$(pids)"
     [[ -z "$running" ]] || { echo "autoscaler already running (pid $running); stop it first" >&2; exit 1; }
+    if [[ " $* " != *" --dry-run "* ]]; then gcloud_login_check || exit 1; fi   # live mode calls gcloud
     mkdir -p "$INFRA_DIR/.run"; rm -f "$PIDF"
     nohup "$PY" "$INFRA_DIR/autoscaler/autoscaler.py" "$@" >>"$LOG" 2>&1 </dev/null &
     for _ in $(seq 1 75); do            # wait up to 15 s for the process to write its own pid
