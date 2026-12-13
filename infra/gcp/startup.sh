@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # VM startup script for the public and confidential pools (runs as root on every boot).
 # Reads its settings from instance metadata (set by public_pool.sh / confidential_pool.sh):
-#   vc-pool, vc-worker-image, vc-laptop-ip, vc-redis-password, ts-authkey,
+#   vc-pool, vc-worker-image, vc-laptop-ip, vc-redis-user + vc-redis-password (this pool only), ts-authkey,
 #   vc-stub-task-seconds, optional vc-ghcr-user + vc-ghcr-token.
 # Progress lines start with "vc-startup:" (see them with get-serial-port-output). Secrets are never echoed.
 # The worker container uses --restart on-failure, NOT unless-stopped/always: Docker then restarts a
@@ -68,7 +68,7 @@ log "image pulled"
 docker rm -f vc-worker >/dev/null 2>&1 || true
 mkdir -p /var/lib/vc-blobs && chown 10001 /var/lib/vc-blobs   # both images run as uid 10001
 docker run -d --name vc-worker --restart on-failure --network host --stop-timeout 25 \
-  -e REDIS_URL="redis://:$(attr vc-redis-password)@$LAPTOP:6379/0" \
+  -e REDIS_URL="redis://$(attr vc-redis-user):$(attr vc-redis-password)@$LAPTOP:6379/0" \
   -e CONTROL_URL="http://$LAPTOP:8000" \
   -e STUB_TASK_SECONDS="$(attr vc-stub-task-seconds 2>/dev/null || echo 5)" \
   -e BLOB_DIR=/blobs -e S3_ENDPOINT="http://$LAPTOP:9000" \

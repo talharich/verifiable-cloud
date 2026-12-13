@@ -9,7 +9,7 @@ nothing here blocks the local private-pool demo unless it says so.
 |---|---|---|---|---|
 | 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | open: fixed on branch `part1-integration-fixes` (be811f4), not on main |
 | 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | open: lock files committed on the Part 1 branch (4e7db44); one shared image not built yet |
-| 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) | **partly** (main 12acb23): machine-only rates; should be all-in: public 0.1024, confidential 0.1501, private 0.1693 |
+| 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) | **fixed** (main 69ce475, checked 2026-12-13 13:45): all-in public 0.102, confidential 0.150; private 0.161 machine only (her stated choice) |
 | 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **partly**: control side fixed on main (12acb23); worker side only on the Part 1 branch (66b2f28) |
 | 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` | **fixed 2026-12-13** (main 12acb23): MinIO + `vc-blobs` |
 | 6 | Eisha | minor | `api_url` / docs say port 8001; laptop compose and VM firewall use 8000 | **fixed 2026-12-13** (main 12acb23) |
@@ -20,10 +20,10 @@ nothing here blocks the local private-pool demo unless it says so.
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand | **fixed 2026-12-13** (main 12acb23) |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time | **fixed 2026-12-13** (main 12acb23) |
 | 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | open: not addressed; new real number on the Part 1 branch: safety check 67.2 s wall (1 segment) |
-| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | open: Part 2 side not addressed (filed after her fixes); Part 1 BLMOVE covers only a worker that restarts with the same id |
+| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | **fixed, Part 2 side** (main 69ce475, stub-tested 2026-12-13): requeued in 15-26 s (was never / 450 s); Part 1 BLMOVE on branch only |
 | 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | open: `bench/check_results.py` fails on 5 files (2026-12-13) |
 | 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | open (filed 2026-12-13) |
-| 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM gets the one Redis password; task messages carry `enc_key_b64`, so a public VM can read private/confidential job keys | open (filed 2026-12-13) |
+| 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM got the one Redis password; task messages carry `enc_key_b64`, so a public VM could read private/confidential job keys | **fixed by Part 3** 2026-12-13 (local stub proof); Part 1 to confirm branch commands |
 
 ## Status check, 2026-12-13 (Part 3)
 
@@ -58,6 +58,33 @@ Verified on part3-infra + main (local compose, stub worker, control-api built fr
   sees it busy still stays `queued` forever; a worker restarted under the same id is caught only by the
   lease. Part 1's BLMOVE (`4b94605`, branch only) requeues `processing:<id>` when a worker with the same
   id starts again; a worker that never comes back still needs the watchdog to read `processing:*`.
+
+### Re-check, 2026-12-13 13:45 (Part 3): Eisha's PR #6
+
+`origin/main` `cca47f0` (PR #6, commit `69ce475`) merged into part3-infra as `d8a9186`. She changed
+`control/config.yaml` (rates), `control/leases.py` + `control/infra.py` (`queued_task_ids`), new
+`control/tests/test_leases.py` (6 cases), docs (`docs/part2-integration-fixes.md` now on main).
+- **#3 fixed:** `rates_usd_per_hour` public **0.102** (0.0966 + 0.0025 IP + 0.0033 disk), confidential
+  **0.150** (0.1199 + 0.0219 SEV + IP + disk). Private stays **0.161**, machine only: her stated reason is that
+  our own laptop has no external IP or cloud disk. That is consistent; the 0.1693 above is withdrawn.
+- **#14 fixed on the control-plane side.** Local STUB test (compose, `infra/stub-worker` processes on
+  q:public, real `POST /jobs` low jobs, 30 s stub tasks; plumbing only). Times are from the control
+  plane's event table, kill times to 1 s (`infra/results/lease_check_stub.log`):
+
+  | case | what was done | watchdog reason | requeued after | done after | redone by |
+  |---|---|---|---|---|---|
+  | a | `kill -9` worker 2 s after it took the task | heartbeat expired | 14.6 s | 44.6 s | another worker |
+  | a' (gap 1) | task popped, no worker ever said busy | taken from the queue by a worker that died before its first heartbeat | 24.1 s | 54.1 s | another worker |
+  | b (gap 2) | `kill -9` mid-task, restart under the same id | alive but no longer holds it (restarted?) | 25.6 s | 55.6 s | the restarted worker |
+
+  Her claim (requeue after `orphan_grace_s` 20 s across 5 s checks; heartbeat expiry 15 s) holds: PASS.
+  Gap 1 was "never", gap 2 was the full lease (450 s for a prove). Her 25 tests pass (pinned versions,
+  password Redis db 15); my 19 autoscaler tests pass; one stub private task through compose reached
+  `done`.
+- **Still to watch (not a bug today):** once Part 1's BLMOVE (`4b94605`) is merged, a worker that restarts
+  under the same id re-pushes its `processing:<id>` task while the watchdog also requeues it, so the task
+  can run twice. Her docstring accepts that (idempotent tasks, first result wins); `processing:*` lists of
+  workers that never come back are not cleaned up by anyone.
 
 ---
 
@@ -216,7 +243,7 @@ Verified on part3-infra + main (local compose, stub worker, control-api built fr
 - **Options:** size the safety check to 1 segment at a smaller po2; use pre-generated receipts for
   the live demo (verified on stage with vc-verify); or present the latency honestly.
 
-### 14. A task taken by a worker that dies is lost or requeued late (Part 1 + Eisha)
+### 14. A task taken by a worker that dies is lost or requeued late (Part 1 + Eisha) - Part 2 side FIXED 2026-12-13, see re-check above
 
 - **Seen (live STUB test, 2026-12-13, plumbing only):** `infra/results/autoscale_live_stub_tasks.csv`, task
   `stub-t-114719-conf-0`:
@@ -288,7 +315,7 @@ Verified on part3-infra + main (local compose, stub worker, control-api built fr
   keys in `infra/.env` only, and gives each VM only its pool's keys.
 - Part 3 is not working around this (no per-job copies, no proxy).
 
-### 17. Every VM can read every queue, including per-job encryption keys (Part 3; Part 1 to check)
+### 17. Every VM can read every queue, including per-job encryption keys (Part 3; Part 1 to check) - FIXED 2026-12-13
 
 - **Found 2026-12-13 while checking #16:** all VMs get the same `REDIS_PASSWORD` (`gcp/startup.sh`
   `REDIS_URL`), so a public Spot VM can `LRANGE q:private` / `q:confidential`. Those messages carry
@@ -300,7 +327,35 @@ Verified on part3-infra + main (local compose, stub worker, control-api built fr
   SET, DEL...), the control plane keeping the default user; VMs get only their pool's Redis user.
   Part 1: confirm the full list of keys and commands vc-worker uses (the worker id prefix in
   `processing:<id>` / `worker:<id>` could be tightened to `~processing:vc-public-*`).
-- Not done yet: waiting for the Part 3 owner's go (it changes compose Redis and the VM metadata).
+- **Fixed (Part 3, 2026-12-13, approved):** `infra/redis/start.sh` (compose redis entrypoint) creates
+  users `vc-private`, `vc-confidential`, `vc-public` (passwords `REDIS_PASSWORD_<POOL>` in `infra/.env`;
+  only SHA-256 hashes go into the ACL file, inside the container). Each may use only
+  `~q:<pool> ~worker:<prefix>* ~processing:<prefix>*` (+ the same with `stub-`), prefixes `private-`,
+  `vc-conf-`, `vc-public-` (= the VM names Part 3 passes as `--id`), and only the commands
+  `SET DEL BLPOP BLMOVE LMOVE LREM` (+ PING/AUTH/HELLO/SELECT/CLIENT SETNAME|SETINFO). The default user
+  (`REDIS_PASSWORD`) stays on the laptop: control plane, autoscaler, recorder. `lib.sh vm_metadata POOL`
+  now puts only `vc-redis-user=vc-<pool>` + that pool's password on a VM; `gcp/startup.sh` builds
+  `redis://vc-<pool>:...@`; the compose worker uses `vc-private`.
+- **Proof (local compose, STUB worker, plumbing only; `infra/results/redis_acl_check_stub.log`):**
+  ```
+  operation                                    vc-private  vc-confidential   vc-public
+  take from q:private (BLMOVE)                     ok          NOPERM          NOPERM
+  take from q:confidential (BLMOVE)              NOPERM          ok            NOPERM
+  take from q:public (BLMOVE)                    NOPERM        NOPERM            ok
+  write heartbeat of another pool's worker id    NOPERM        NOPERM          NOPERM
+  LRANGE any queue / GET other heartbeat / SCAN / KEYS / CONFIG GET / FLUSHALL / ACL LIST: NOPERM for all
+  ```
+  Redis's answer to vc-public on q:private: `No permissions to access a key`. End to end as vc-public:
+  stub worker `--id vc-public-acltest` took low job `j_e5ebb0df` from q:public -> task `done`, 0 permission
+  errors; compose private worker as vc-private -> high job `j_3a2259d9` `done`; a vc-public worker started
+  with `--id private-evil` can't write its heartbeat. The real image `vc-worker:cbdb9ab17a7c` (main, BLPOP,
+  redis-rs) logs in as vc-public, heartbeats and listens on q:public (idle only; no task run).
+- **Part 1, please confirm:** the branch's `BLMOVE q:<pool> processing:<id>`, `LMOVE` and `LREM` are
+  allowed (tested above with redis-py, not with the branch binary), and tell Part 3 if vc-worker ever
+  uses another key or command. Worker ids must keep starting with the VM name (`--id`).
+- **Left (integrity only, no secrets; Eisha):** a VM can still put any `"pool"` / `"task_id"` inside its
+  own heartbeat; the control plane trusts the JSON. Smallest fix: ignore a heartbeat whose `pool` doesn't
+  match its id prefix. And #16 (S3 per-pool keys) is still open; VMs get no MinIO keys yet.
 
 ---
 

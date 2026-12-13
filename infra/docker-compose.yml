@@ -12,9 +12,14 @@ name: vc
 services:
   redis:
     image: redis:7.4-alpine
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}",
-              "--appendonly", "no", "--save", ""]
+    # one Redis user per pool (INTEGRATION_ISSUES #17): redis/start.sh writes the ACL file and starts redis
+    entrypoint: ["sh", "/vc/start.sh"]
+    volumes: ["./redis/start.sh:/vc/start.sh:ro"]
     environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}
+      REDIS_PASSWORD_PRIVATE: ${REDIS_PASSWORD_PRIVATE:?set REDIS_PASSWORD_PRIVATE in infra/.env}
+      REDIS_PASSWORD_CONFIDENTIAL: ${REDIS_PASSWORD_CONFIDENTIAL:?set REDIS_PASSWORD_CONFIDENTIAL in infra/.env}
+      REDIS_PASSWORD_PUBLIC: ${REDIS_PASSWORD_PUBLIC:?set REDIS_PASSWORD_PUBLIC in infra/.env}
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     ports: ["0.0.0.0:6379:6379"]
     healthcheck:
@@ -95,7 +100,7 @@ services:
     image: ${WORKER_IMAGE:?set WORKER_IMAGE in infra/.env}
     command: ["--pool", "private"]
     environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_URL: redis://vc-private:${REDIS_PASSWORD_PRIVATE}@redis:6379/0   # private pool user only (#17)
       # Default: the control API running in WSL/Windows on port 8000.
       CONTROL_URL: ${CONTROL_URL_FOR_WORKERS:-http://control-api:8000}
       RISC0_DEV_MODE: ${RISC0_DEV_MODE:-0}

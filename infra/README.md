@@ -135,3 +135,23 @@ Pool samples for the elasticity chart always go to the local file.
 | High jobs never touch cloud machines, medium never touch normal VMs, shown in the placement log | Part 2 decides; the dashboard shows Eisha's placement events | waiting for Eisha |
 | Verifier page validates a receipt without ever seeing the secret | `dashboard/pages/verifier.py` (receipt only, dev mode stripped) | written; needs vc-verify built |
 | E1 to E6 graphs built from real CSVs, medians of 3 runs (Part 3: E1, E4) | `bench/e1_scaling.py`, `bench/e4_burst.py`, `bench/plot.py` | written; waiting for the live pipeline |
+
+### Redis users per pool (INTEGRATION_ISSUES #17)
+
+Compose Redis starts through `redis/start.sh`: the admin user (`REDIS_PASSWORD`, laptop only) plus
+`vc-private`, `vc-confidential`, `vc-public` (`REDIS_PASSWORD_<POOL>` in `.env`). A pool user can only take
+from its own `q:<pool>` and write `worker:` / `processing:` keys whose id starts with its VM prefix
+(`private-`, `vc-conf-`, `vc-public-`). Each VM gets only its pool's user in metadata. Proof:
+`results/redis_acl_check_stub.log`.
+
+### Serial logs of every VM in a pool
+
+`gcp/serial_watch_pool.sh vc-public- results/<name>_serial` starts `gcp/serial_watch.sh` for each new VM
+of the pool (free, read-only); stop it with the pid in `results/<name>_serial.pool.pid`.
+
+### Run limits (backstops)
+
+`vc-conf-N` VMs are created with `--max-run-duration=$VM_MAX_RUN_DURATION` (default 3h) + STOP: GCP stops
+them even if the laptop is gone. The public MIG can't have this (GCP refuses MIGs of Spot VMs with a run
+limit or DELETE action); it relies on `kill_switch.sh` and a billing budget alert at $5 and $15.
+
