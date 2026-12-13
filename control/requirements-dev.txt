@@ -1,0 +1,8 @@
+# Tests and model training, on top of requirements.txt.
+-r requirements.txt
+pytest==9.2.0
+scikit-learn
+pandas
+numpy
+scipy
+datasets

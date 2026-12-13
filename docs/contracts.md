@@ -80,12 +80,13 @@ If every check passes it commits, in this order (risc0 serde, each u8 takes a 4-
 Canonical JSON is the same for action and policy: keys sorted, no whitespace, UTF-8, integers only (demo/common/canonical.py, Rust twin vc-canonical).
 On top of contract 5, DemoBank also requires the journal's policy hash to equal its configured "certified policy hash". It fails closed: while the certified model hash or the certified policy hash is empty, every transfer is refused with 403.
 
-### 9. dev_mode in the task result (integration issue 4)
-The task result (contract 3) carries an optional "dev_mode": true|false. vc-worker always sends it, set from
-its own RISC0_DEV_MODE (true = the receipts it made are FAKE and only verify with dev mode on). A receiver
-that does not know the field ignores it (the control plane's TaskResult model accepts it today and drops it).
-Proposed storage on the control plane: task.dev_mode = the value received (null if missing), and
-job.dev_mode = true if any of its tasks reported true.
+### 9. dev_mode in the task result (proposed by Part 2, Dec 13, pending Part 1)
+The task result (contract 3) may carry an optional "dev_mode": true|false. vc-worker sets it on every
+result from risc0's dev-mode check (true = RISC0_DEV_MODE=1, the receipt is FAKE). The control plane
+stores it as task.dev_mode, and job.dev_mode = true if any task of the job reported true. A worker that
+leaves it out is still accepted: the job then shows dev_mode null (unknown), never "real".
+(infra/INTEGRATION_ISSUES.md #4.) The control plane side is done; vc-worker still has to send it.
+Part 1 (Dec 13): vc-worker on branch part1-integration-fixes always sends it (ok, error and bad-message results).
 
 ### 10. Safety classifier input and model_hash (integration issue 9; replaces "model bytes" in 8)
 The agent_safety_check guest reads, in order (risc0 serde words): action_json: String, policy_json: String,
