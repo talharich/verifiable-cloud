@@ -18,12 +18,13 @@
 //! Contract additions 5-7 (docs/contracts.md) and worker conventions:
 //! - execute: input blob = raw guest input bytes; encrypted (nonce || AES-256-GCM) whenever
 //!   enc_key_b64 is present. Chunk size = optional task field `segment_po2`, default 19.
-//!   Segments go to jobs/<job_id>/seg/<i>.bin (encrypted when a key is present), the journal
-//!   to jobs/<job_id>/journal.bin (plaintext: it is the public output).
+//!   Segments go to <pool>/jobs/<job_id>/seg/<i>.bin (encrypted when a key is present), the journal
+//!   to <pool>/jobs/<job_id>/journal.bin (plaintext: it is the public output). <pool> is the task's
+//!   pool field (contracts addition 12, integration issue 16); keys given in the task are used as given.
 //! - a non-public pool refuses execute/prove tasks without enc_key_b64.
 //! - prove: if the segment is the last one (claim exit code Halted), the journal is attached
-//!   from jobs/<job_id>/journal.bin before lifting.
-//! - finalize: input_key = root (fully joined) receipt; journal from jobs/<job_id>/journal.bin.
+//!   from <pool>/jobs/<job_id>/journal.bin before lifting.
+//! - finalize: input_key = root (fully joined) receipt; journal from <pool>/jobs/<job_id>/journal.bin.
 
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -113,11 +114,25 @@ impl Worker {
         }
     }
 
-    fn journal_key(job_id: &str) -> String {
-        format!("jobs/{job_id}/journal.bin")
+    /// Contracts addition 12 (integration issue 16): every key the worker builds itself starts with the
+    /// task's pool, `<pool>/jobs/<job_id>/`, so storage access can be limited per pool by key prefix.
+    fn job_prefix(t: &Task) -> Result<String> {
+        let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !ok(&t.pool) {
+            bail!("task pool {:?} is not a plain name (a-z, 0-9, _ or -); refusing to build storage keys from it", t.pool);
+        }
+        if !ok(&t.job_id) {
+            bail!("task job_id {:?} is not a plain name (a-z, 0-9, _ or -); refusing to build storage keys from it", t.job_id);
+        }
+        Ok(format!("{}/jobs/{}/", t.pool, t.job_id))
+    }
+
+    fn journal_key(t: &Task) -> Result<String> {
+        Ok(format!("{}journal.bin", Self::job_prefix(t)?))
     }
 
     fn run(&self, t: &Task) -> Result<Outcome> {
+        Self::job_prefix(t)?; // refuse a bad pool / job_id before any work, not after a long prove
         match t.kind.as_str() {
             "execute" => self.execute(t),
             "prove" => self.prove(t),
@@ -136,10 +151,10 @@ impl Worker {
             None => input,
         };
         let po2 = t.segment_po2.unwrap_or(DEFAULT_SEGMENT_PO2);
-        let job = t.job_id.clone();
+        let prefix = Self::job_prefix(t)?;
         let blobs = self.blobs.as_ref();
         let summary = zk::execute(&prog.elf, &input, po2, |seg| {
-            let k = format!("jobs/{job}/seg/{}.bin", seg.index);
+            let k = format!("{prefix}seg/{}.bin", seg.index);
             let bytes = bincode::serialize(&seg)?;
             let bytes = match &key {
                 Some(key) => crypto::encrypt(key, &bytes)?,
@@ -147,10 +162,10 @@ impl Worker {
             };
             blobs.put(&k, &bytes)
         })?;
-        self.blobs.put(&Self::journal_key(&t.job_id), &summary.journal)?;
+        self.blobs.put(&Self::journal_key(t)?, &summary.journal)?;
         log(format!("  execute: {} segments, {} cycles ({} user), journal {} B, encrypted={}", summary.segments, summary.total_cycles, summary.user_cycles, summary.journal.len(), key.is_some()));
         Ok(Outcome {
-            output_key: Some(t.output_key.clone().unwrap_or_else(|| format!("jobs/{}/seg/", t.job_id))),
+            output_key: Some(t.output_key.clone().unwrap_or_else(|| format!("{prefix}seg/"))),
             segments: Some(summary.segments),
             cycles: Some(summary.total_cycles),
         })
@@ -167,7 +182,7 @@ impl Worker {
         let seg: risc0_zkvm::Segment = bincode::deserialize(&raw).context("segment blob is not a Segment")?;
         let mut sr = zk::prove_segment(self.prover.as_ref(), &seg)?;
         if zk::is_final_segment(&sr) {
-            let journal = self.blobs.get(&Self::journal_key(&t.job_id))?;
+            let journal = self.blobs.get(&Self::journal_key(t)?)?;
             zk::attach_journal(&mut sr, &journal)?;
         }
         let lifted = zk::lift(self.prover.as_ref(), &sr)?;
@@ -192,7 +207,7 @@ impl Worker {
             .ok_or_else(|| anyhow!("program {:?} not in programs.json", t.program))?;
         let image_id = programs::parse_image_id(&entry.image_id)?;
         let root: zk::Succinct = bincode::deserialize(&self.blobs.get(need(&t.input_key, "input_key", "finalize")?)?)?;
-        let journal = self.blobs.get(&Self::journal_key(&t.job_id))?;
+        let journal = self.blobs.get(&Self::journal_key(t)?)?;
         let receipt = zk::finalize(root, journal, image_id)?;
         self.blobs.put(out, &bincode::serialize(&receipt)?)?;
         log("  finalize: receipt verified against image ID");

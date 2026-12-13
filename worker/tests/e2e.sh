@@ -98,9 +98,9 @@ if [[ "$POOL" != public ]]; then
   # contract addition 7: high/medium inputs are encrypted with the per-job key, same format as segments
   KEY="$(head -c 32 /dev/urandom | base64 -w0)"; KEY_JSON=", \"enc_key_b64\": \"$KEY\""
   "$W/target/release/vc-crypt" enc "$KEY" "$RUN_DIR/in.bin" "$RUN_DIR/in.enc" || fail "encrypt input"
-  blob_put "jobs/$JOB/input.bin" "$RUN_DIR/in.enc"
+  blob_put "$POOL/jobs/$JOB/input.bin" "$RUN_DIR/in.enc"
 else
-  blob_put "jobs/$JOB/input.bin" "$RUN_DIR/in.bin"
+  blob_put "$POOL/jobs/$JOB/input.bin" "$RUN_DIR/in.bin"
 fi
 
 N=0
@@ -121,7 +121,7 @@ wait_task() { # wait_task <task id> [timeout s]  -> waits for the mock to receiv
 
 T0=$(date +%s.%N)
 # 3. execute
-push execute ", \"input_key\": \"jobs/$JOB/input.bin\", \"output_key\": \"jobs/$JOB/seg/\"$PO2_JSON$KEY_JSON"
+push execute ", \"input_key\": \"$POOL/jobs/$JOB/input.bin\", \"output_key\": \"$POOL/jobs/$JOB/seg/\"$PO2_JSON$KEY_JSON"
 wait_task "$TID"
 SEGS=$(grep "\"task_id\": \"$TID\"" "$MOCK_LOG" | python3 -I -c "import json,sys; print(json.loads(sys.stdin.readline())['segments'])")
 echo "   execute ok: $SEGS segments"
@@ -131,14 +131,14 @@ echo "   heartbeat: $HB"
 # 4. prove each segment (pushed together; a pool of workers would take them in parallel)
 TIDS=()
 for ((i=0; i<SEGS; i++)); do
-  push prove ", \"segment_key\": \"jobs/$JOB/seg/$i.bin\", \"output_key\": \"jobs/$JOB/rcpt/$i.bin\"$KEY_JSON"; TIDS+=("$TID")
+  push prove ", \"segment_key\": \"$POOL/jobs/$JOB/seg/$i.bin\", \"output_key\": \"$POOL/jobs/$JOB/rcpt/$i.bin\"$KEY_JSON"; TIDS+=("$TID")
 done
 for t in "${TIDS[@]}"; do wait_task "$t"; done
 echo "   prove ok: $SEGS segments proven + lifted"
 
 # 5. binary-tree join: leaves rcpt/i.bin; joined ranges rcpt/a-b.bin
 LEVEL=(); for ((i=0; i<SEGS; i++)); do LEVEL+=("$i:$i"); done
-key_of() { local a="${1%%:*}" b="${1##*:}"; if [[ "$a" == "$b" ]]; then echo "jobs/$JOB/rcpt/$a.bin"; else echo "jobs/$JOB/rcpt/$a-$b.bin"; fi; }
+key_of() { local a="${1%%:*}" b="${1##*:}"; if [[ "$a" == "$b" ]]; then echo "$POOL/jobs/$JOB/rcpt/$a.bin"; else echo "$POOL/jobs/$JOB/rcpt/$a-$b.bin"; fi; }
 while [[ ${#LEVEL[@]} -gt 1 ]]; do
   NEXT=(); TIDS=()
   for ((i=0; i<${#LEVEL[@]}; i+=2)); do
@@ -157,10 +157,10 @@ done
 ROOT="$(key_of "${LEVEL[0]}")"
 
 # 6. finalize
-push finalize ", \"input_key\": \"$ROOT\", \"output_key\": \"jobs/$JOB/receipt.bin\""
+push finalize ", \"input_key\": \"$ROOT\", \"output_key\": \"$POOL/jobs/$JOB/receipt.bin\""
 wait_task "$TID"
 T1=$(date +%s.%N)
-echo "   finalize ok -> jobs/$JOB/receipt.bin"
+echo "   finalize ok -> $POOL/jobs/$JOB/receipt.bin"
 
 # 6b. contract addition 9: every result says whether the worker ran in dev mode (fake receipts)
 python3 -I - "$MOCK_LOG" "$MODE" <<'PY' || fail "dev_mode field missing or wrong in a task result"
@@ -172,15 +172,24 @@ sys.exit(1 if bad or not rows else 0)
 PY
 echo "   every task result has dev_mode=$([[ $MODE == dev ]] && echo true || echo false)"
 
+# 6c. contracts addition 12 (issue 16): keys start with the pool. Every reported output_key is under
+# <pool>/jobs/ (the mock checks it), the worker's own journal is at <pool>/jobs/<job>/journal.bin, and
+# nothing was written at the old pool-less jobs/<job>/ path.
+python3 -I -c 'import json,sys; rows=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(0 if rows and all(r.get("_key_in_pool") for r in rows) else 1)' "$MOCK_LOG" \
+  || fail "a result's output_key is not under $POOL/jobs/"
+blob_get "$POOL/jobs/$JOB/journal.bin" "$RUN_DIR/journal.bin"
+if [[ "$BACKEND" == local && -e "$BLOB_DIR/jobs" ]]; then fail "something was written under the pool-less $BLOB_DIR/jobs/"; fi
+echo "   every key is under $POOL/jobs/$JOB/ (worker-built segments + journal included)"
+
 # 7. independent check with vc-verify
-blob_get "jobs/$JOB/receipt.bin" "$RUN_DIR/receipt.bin"
+blob_get "$POOL/jobs/$JOB/receipt.bin" "$RUN_DIR/receipt.bin"
 VOUT="$("$W/target/release/vc-verify" "$RUN_DIR/receipt.bin" --program "$PROGRAM" 2>&1)"; VRC=$?
 echo "$VOUT" | sed 's/^/   vc-verify | /'
 [[ $VRC -eq 0 ]] && echo "$VOUT" | grep -q '^VALID' || fail "vc-verify did not say VALID"
 echo "$VOUT" | grep -qF "$EXPECT" || fail "decoded output does not contain $EXPECT"
 if [[ "$POOL" != public ]]; then
   # segments at rest must not be plaintext bincode: a Segment blob starts with its u32 index (0 for seg 0)
-  blob_get "jobs/$JOB/seg/0.bin" "$RUN_DIR/seg0.bin"
+  blob_get "$POOL/jobs/$JOB/seg/0.bin" "$RUN_DIR/seg0.bin"
   python3 -I - "$RUN_DIR/seg0.bin" <<'PY' || fail "segment 0 does not look encrypted"
 import sys; b = open(sys.argv[1], 'rb').read()
 sys.exit(0 if b[:4] != b'\x00\x00\x00\x00' else 1)

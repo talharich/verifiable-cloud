@@ -34,6 +34,7 @@ so a real `prove` can take minutes to stop.
 | `S3_BUCKET` | required for `s3` | Bucket holding every blob, e.g. `vc-blobs`. It must exist; the worker does not create it. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | required for `s3` | S3 credentials (for MinIO: the root user/password or an access key). |
 | `S3_REGION` | `us-east-1` | Region used for request signing (MinIO accepts us-east-1). |
+| `AWS_SESSION_TOKEN` | unset | Optional, for temporary credentials (e.g. STS AssumeRole). |
 | `PROGRAMS_JSON` | `guests/programs.json` | Program registry: name, ELF path, image ID. |
 | `WORKER_ID` | `<pool>-<hostname>-<pid>` | Worker id, used when `--id` is not given. |
 | `RISC0_DEV_MODE` | unset | `1` = dev mode. Every step runs, but receipts are **fake** and the final receipt only verifies for a verifier that also has dev mode on. Never set it in production. |
@@ -54,16 +55,16 @@ If it at least contains a `task_id`, an `error` result is reported for it.
 
 | kind | Reads | Writes | Result extras |
 |---|---|---|---|
-| `execute` | `input_key` (decrypted if `enc_key_b64`) | `jobs/<job_id>/seg/<i>.bin` for every segment (encrypted if key), `jobs/<job_id>/journal.bin` (plaintext) | `segments`, `cycles` (= total cycles); `output_key` = task's `output_key` or `jobs/<job_id>/seg/` |
-| `prove` | `segment_key` (decrypted if key); for the last segment also `jobs/<job_id>/journal.bin` | `output_key`: lifted **succinct** receipt | none |
+| `execute` | `input_key` (decrypted if `enc_key_b64`) | `<pool>/jobs/<job_id>/seg/<i>.bin` for every segment (encrypted if key), `<pool>/jobs/<job_id>/journal.bin` (plaintext) | `segments`, `cycles` (= total cycles); `output_key` = task's `output_key` or `<pool>/jobs/<job_id>/seg/` |
+| `prove` | `segment_key` (decrypted if key); for the last segment also `<pool>/jobs/<job_id>/journal.bin` | `output_key`: lifted **succinct** receipt | none |
 | `join` | `left_key`, `right_key` (succinct receipts, **left = earlier segments**) | `output_key`: joined succinct receipt | none |
-| `finalize` | `input_key` = root (fully joined) receipt, `jobs/<job_id>/journal.bin` | `output_key`: full `Receipt`, **verified against the program's image ID** before saving | none |
+| `finalize` | `input_key` = root (fully joined) receipt, `<pool>/jobs/<job_id>/journal.bin` | `output_key`: full `Receipt`, **verified against the program's image ID** before saving | none |
 
 - `segment_po2` (optional, execute only): chunk size as a power of two, **default 19** (contracts
   addition 6). A real prove at 19 peaks at about 4.7 GB; at 20 it ran out of memory on the 7.6 GB laptop.
 - Joins must be over **consecutive** ranges, left before right: (0+1), (2+3), then (0-1 + 2-3).
   An odd one out is carried up a level unchanged. Key naming used by the e2e test: leaves
-  `jobs/J/rcpt/<i>.bin`, joined ranges `jobs/J/rcpt/<a>-<b>.bin`.
+  `<pool>/jobs/J/rcpt/<i>.bin`, joined ranges `<pool>/jobs/J/rcpt/<a>-<b>.bin`.
 - A task in a pool other than `public` **must** carry `enc_key_b64` for execute/prove; otherwise it
   fails with an error and nothing is written in plaintext.
 - `program` must be a name in `programs.json`. The worker checks that the ELF still hashes to the
@@ -76,13 +77,17 @@ timeout.
 
 ## Blob storage
 
-Keys are `/`-separated paths like `jobs/j_12/seg/3.bin`. Two backends with the **same key layout**
+Keys are `/`-separated paths that **start with the pool**: `<pool>/jobs/<job_id>/...`, e.g.
+`public/jobs/j_12/seg/3.bin` (contracts addition 12, integration issue 16), so a storage user can be limited
+to one pool's prefix. The worker builds only the segment and journal keys itself, from the task's `pool`
+and `job_id` (a task whose pool or job_id is not a plain `[A-Za-z0-9_-]+` name is refused before any I/O);
+every other key comes from the task message and is used as given. Two backends with the **same key layout**
 (`src/blob.rs`, chosen by `BLOB_BACKEND`):
 
 - `local` (default): key `K` is the file `$BLOB_DIR/K`. Writes go to a temp file and are then renamed,
   so a reader never sees half a blob.
 - `s3`: key `K` is the object `K` in bucket `$S3_BUCKET` at `$S3_ENDPOINT`, path-style
-  (`<endpoint>/<bucket>/jobs/j_12/seg/3.bin`), so MinIO and SeaweedFS work. Client: `rust-s3`
+  (`<endpoint>/<bucket>/public/jobs/j_12/seg/3.bin`), so MinIO and SeaweedFS work. Client: `rust-s3`
   0.39, blocking (no async runtime). An S3 PUT is atomic, so readers never see half a blob either.
   Any non-2xx answer (missing key, wrong credentials) fails the task with the S3 error text.
 

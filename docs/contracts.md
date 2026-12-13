@@ -109,3 +109,20 @@ guests/fraud/weights.json and test_transactions.json; bench/make_inputs.py write
 Rule, exact integers: fraud <=> dot(weights, x) + bias_s2 >= 0, the dot product kept at scale 2^32 (no rounding).
 Journal (risc0 serde, 136 bytes): model_hash: [u8; 32] = sha256(u32_le(29) || i32_le(w[0..29]) || i64_le(bias_s2)),
 n_transactions: u32, flagged: u32. The transactions themselves are not in the journal.
+
+### 12. Storage keys start with the pool (integration issue 16; replaces the key examples of contract 2 and the path in addition 5)
+Every blob key is <pool>/jobs/<job_id>/..., where <pool> is the job's pool (private | confidential | public), the same
+value as the task message's "pool" field. A job's tasks all run in job.pool, so one prefix per job. Example task:
+  "input_key": "public/jobs/j_12/input.bin", "segment_key": "public/jobs/j_12/seg/3.bin",
+  "left_key": "public/jobs/j_12/rcpt/0-1.bin", "right_key": "public/jobs/j_12/rcpt/2-3.bin",
+  "output_key": "public/jobs/j_12/rcpt/0-3.bin"
+Contract 2's example keys (jobs/j_12/...) are only text and are replaced by this layout; so is addition 5's
+jobs/<job_id>/journal.bin, which becomes <pool>/jobs/<job_id>/journal.bin.
+- Keys the worker builds itself use the task's "pool": the segments <pool>/jobs/<job_id>/seg/<i>.bin and the journal
+  <pool>/jobs/<job_id>/journal.bin (written by execute, read by the last prove and by finalize). Every other key comes
+  from the task message and is used exactly as given (the control plane builds it with the same prefix).
+- The worker refuses (status "error", nothing read or written) a task whose pool or job_id is not a plain name
+  (a-z, A-Z, 0-9, _ or -), so neither can change the prefix.
+- Deleting a job's blobs: delete the prefix <pool>/jobs/<job_id>/.
+- Why: a storage user can then be limited to one pool's prefix (e.g. s3:GetObject/PutObject/DeleteObject on
+  arn:aws:s3:::vc-blobs/public/*), so a public VM holds no credentials for private or confidential blobs.

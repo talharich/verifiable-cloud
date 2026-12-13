@@ -1,0 +1,26 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797163403.259] requeued a task left in processing:e2e-dev-worker by an earlier run: {"task_id": "t_20261213-170322_leftover", "kind": "left over"}
+[1797163403.259] vc-worker e2e-dev-worker listening on q:public (dev_mode=true, blobs=s3:http://127.0.0.1:9100/vc-blobs, control=http://127.0.0.1:18080)
+[1797163403.259] bad task message (missing field `job_id` at line 1 column 62): {"task_id": "t_20261213-170322_leftover", "kind": "left over"}
+[1797163404.290] task t_20261213-170322_1 (execute job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163404.376]   execute: 4 segments, 2097152 cycles (1766958 user), journal 132 B, encrypted=false
+[1797163404.376]   ok in 0.09s -> public/jobs/j_e2e_s3_dev_20261213-170322/seg/
+[1797163405.351] task t_20261213-170322_2 (prove job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.357]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/0.bin
+[1797163405.359] task t_20261213-170322_3 (prove job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.364]   ok in 0.00s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/1.bin
+[1797163405.366] task t_20261213-170322_4 (prove job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.371]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/2.bin
+[1797163405.373] task t_20261213-170322_5 (prove job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.380]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/3.bin
+[1797163405.468] task t_20261213-170322_6 (join job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.474]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/0-1.bin
+[1797163405.476] task t_20261213-170322_7 (join job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.483]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/2-3.bin
+[1797163405.527] task t_20261213-170322_8 (join job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163405.534]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/rcpt/0-3.bin
+[1797163406.563] task t_20261213-170322_9 (finalize job j_e2e_s3_dev_20261213-170322 program hash_loop)
+[1797163406.571]   finalize: receipt verified against image ID
+[1797163406.571]   ok in 0.01s -> public/jobs/j_e2e_s3_dev_20261213-170322/receipt.bin
+[1797163408.580] shutdown requested: no task running, stopping heartbeat
+[1797163408.581] vc-worker stopped cleanly

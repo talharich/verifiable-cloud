@@ -1,0 +1,6 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797163415.496] requeued a task left in processing:e2e-dev-worker by an earlier run: {"task_id": "t_20261213-170334_leftover", "kind": "left over"}
+[1797163415.497] vc-worker e2e-dev-worker listening on q:private (dev_mode=true, blobs=s3:http://127.0.0.1:9100/vc-blobs, control=http://127.0.0.1:18080)
+[1797163415.497] bad task message (missing field `job_id` at line 1 column 62): {"task_id": "t_20261213-170334_leftover", "kind": "left over"}
+[1797163417.532] shutdown requested: no task running, stopping heartbeat
+[1797163417.532] vc-worker stopped cleanly

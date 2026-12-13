@@ -106,9 +106,9 @@ fn env_req(name: &str) -> Result<String> {
 }
 
 impl S3BlobStore {
-    pub fn new(endpoint: &str, bucket: &str, region: &str, access_key: &str, secret_key: &str) -> Result<Self> {
+    pub fn new(endpoint: &str, bucket: &str, region: &str, access_key: &str, secret_key: &str, session_token: Option<&str>) -> Result<Self> {
         let region = s3::Region::Custom { region: region.to_string(), endpoint: endpoint.trim_end_matches('/').to_string() };
-        let creds = s3::creds::Credentials::new(Some(access_key), Some(secret_key), None, None, None)
+        let creds = s3::creds::Credentials::new(Some(access_key), Some(secret_key), None, session_token, None)
             .map_err(|e| anyhow!("S3 credentials: {e}"))?;
         let bucket = s3::Bucket::new(bucket, region, creds)
             .map_err(|e| anyhow!("S3 bucket {bucket}: {e}"))?
@@ -116,7 +116,8 @@ impl S3BlobStore {
         Ok(Self { bucket, endpoint: endpoint.trim_end_matches('/').to_string() })
     }
 
-    /// S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (required); S3_REGION (default us-east-1).
+    /// S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (required); S3_REGION (default us-east-1);
+    /// AWS_SESSION_TOKEN (optional: temporary credentials, e.g. from STS AssumeRole).
     pub fn from_env() -> Result<Self> {
         let region = std::env::var("S3_REGION").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "us-east-1".into());
         Self::new(
@@ -125,6 +126,7 @@ impl S3BlobStore {
             &region,
             &env_req("AWS_ACCESS_KEY_ID")?,
             &env_req("AWS_SECRET_ACCESS_KEY")?,
+            std::env::var("AWS_SESSION_TOKEN").ok().filter(|s| !s.is_empty()).as_deref(),
         )
     }
 }
@@ -169,7 +171,7 @@ mod tests {
     #[test]
     fn s3_key_checks_happen_before_any_request() {
         // Unroutable endpoint: if a check were skipped the call would fail differently (connect error).
-        let s = S3BlobStore::new("http://127.0.0.1:1", "b", "us-east-1", "k", "s").unwrap();
+        let s = S3BlobStore::new("http://127.0.0.1:1", "b", "us-east-1", "k", "s", None).unwrap();
         for bad in ["../escape.bin", "/abs.bin", "jobs//x.bin", "a\\b"] {
             let e = s.put(bad, b"x").unwrap_err().to_string();
             assert!(e.contains("invalid blob key"), "{bad}: {e}");
@@ -187,6 +189,7 @@ mod tests {
             "us-east-1",
             &std::env::var("AWS_ACCESS_KEY_ID").unwrap(),
             &std::env::var("AWS_SECRET_ACCESS_KEY").unwrap(),
+            std::env::var("AWS_SESSION_TOKEN").ok().filter(|s| !s.is_empty()).as_deref(),
         )
         .unwrap();
         let k = format!("test/{}/a.bin", std::process::id());
