@@ -60,6 +60,17 @@ else:
 def push(pool, msg: dict):
     r.rpush(f"q:{pool}", json.dumps(msg))
 
+def queued_task_ids() -> set:
+    """task_id of every message waiting in any pool's queue."""
+    ids = set()
+    for p in POOLS:
+        for raw in r.lrange(f"q:{p}", 0, -1):
+            try:
+                ids.add(json.loads(raw)["task_id"])
+            except (ValueError, KeyError):
+                continue
+    return ids
+
 def remove_queued(pool, job_id) -> int:
     """Remove every task of job_id still waiting in q:<pool>; returns how many were removed.
     Items carry the job key, so they are matched by their parsed job_id, not by text."""
