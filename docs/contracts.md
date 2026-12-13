@@ -79,3 +79,10 @@ If every check passes it commits, in this order (risc0 serde, each u8 takes a 4-
   verdict: u8             = 1 (approve; a rejected action panics, so it never gets a receipt)
 Canonical JSON is the same for action and policy: keys sorted, no whitespace, UTF-8, integers only (demo/common/canonical.py, Rust twin vc-canonical).
 On top of contract 5, DemoBank also requires the journal's policy hash to equal its configured "certified policy hash". It fails closed: while the certified model hash or the certified policy hash is empty, every transfer is refused with 403.
+
+### 9. dev_mode in the task result (proposed by Part 2, Dec 13, pending Part 1)
+The task result (contract 3) may carry an optional "dev_mode": true|false. vc-worker sets it on every
+result from risc0's dev-mode check (true = RISC0_DEV_MODE=1, the receipt is FAKE). The control plane
+stores it as task.dev_mode, and job.dev_mode = true if any task of the job reported true. A worker that
+leaves it out is still accepted: the job then shows dev_mode null (unknown), never "real".
+(infra/INTEGRATION_ISSUES.md #4.) The control plane side is done; vc-worker still has to send it.

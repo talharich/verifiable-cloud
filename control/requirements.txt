@@ -1,0 +1,13 @@
+# Control plane runtime (pip install -r control/requirements.txt). Versions tested together on
+# 2026-12-13 (WSL2 Ubuntu, Python 3.14; the code also runs on 3.11+). infra/control-api/Dockerfile can
+# install from this file so compose runs exactly these versions.
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+sqlmodel==0.0.50
+SQLAlchemy==2.1.10
+redis==8.2.0
+boto3==1.44.23
+cryptography==51.0.1
+httpx==0.29.0
+PyYAML==6.0.4

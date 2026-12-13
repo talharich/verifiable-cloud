@@ -2,20 +2,23 @@
 
 The control plane is a FastAPI app (`control/main.py`). It accepts jobs, places each one in a pool, splits it into tasks, and tracks those tasks until a receipt exists. Workers talk to it only through Redis, S3 storage and one HTTP callback.
 
-Local dev address: `http://<laptop>:8001` (port 8000 is taken on the dev laptop). On integration day, set `api_url` in `control/config.yaml` to the laptop's Tailscale address on every worker.
+Address: `http://<laptop>:8000`, the port compose, the Windows firewall rule and the VM startup scripts use. Workers get it as `CONTROL_URL` (the laptop's Tailscale address for cloud VMs). Where 8000 is taken, run the API on another port and set `VC_API_URL` for the CLI and bench scripts.
+
+Config: `control/config.yaml`, or the file named by `VC_CONFIG` (compose uses the copy `infra/make_control_config.py` writes). The environment variables `VC_API_URL`, `VC_REDIS_URL`, `VC_S3_ACCESS_KEY` and `VC_S3_SECRET_KEY` override single values.
 
 ## Endpoints
 
 | Method and path | Purpose |
 | --- | --- |
 | `POST /jobs` | Submit a job (contract 1): `{program, input_b64, sensitivity: high\|medium\|low, segment_po2=19}` → `{job_id, pool}` |
-| `GET /jobs/{id}` | Job row plus task counts by status |
+| `GET /jobs/{id}` | Job row (including `dev_mode`) plus task counts by status |
+| `POST /jobs/{id}/cancel` | Optional body `{"reason": "..."}`. Drops the job's queued tasks from Redis, marks the job and its open tasks `cancelled`, erases its key and objects, logs a `cancel` event. A task already running finishes on its worker; its result is ignored and whatever it wrote is deleted. Returns `{job_id, status, removed_from_queue, changed}`; `changed: false` if the job had already ended; 404 if unknown. CLI: `vc cancel <job> [--reason ...]` |
 | `GET /jobs/{id}/receipt` | `{receipt_b64, journal_b64}`; returns 409 until the job is done |
-| `GET /jobs/{id}/cost` | Proof time, worker-seconds, cost in USD and PKR, split by pool and by task kind |
+| `GET /jobs/{id}/cost` | Proof time, worker-seconds, cost in USD and PKR, split by pool and by task kind, and `dev_mode` |
 | `POST /tasks/{id}/done` | Worker result (contract 3), described below |
 | `GET /workers` | Live heartbeats |
 | `GET /metrics` | Queue lengths and job counts by status |
-| `POST /events` | Append an event: `{kind, message, data}` |
+| `POST /events` | Append an event: `{kind, message, data, ts?}`. `ts` = when it happened (Unix seconds); if missing, `data.decided_at` is used, else the receive time. A `data.ts` field is stored as `data.data_ts` |
 | `POST /admin/mode/{mode}` | `hybrid` \| `all_public` \| `all_private` (used by experiment E3) |
 
 ## Redis keys
@@ -45,18 +48,20 @@ Local dev address: `http://<laptop>:8001` (port 8000 is taken on the dev laptop)
 
 ```json
 {"task_id": "..", "status": "ok|error", "worker_id": "..", "pool": "..", "started_at": 0.0, "ended_at": 0.0,
- "output_key": "..", "segments": 4, "cycles": 2097152, "error": null}
+ "output_key": "..", "segments": 4, "cycles": 2097152, "error": null, "dev_mode": false}
 ```
 
 `segments` and `cycles` are required for execute. Tasks are idempotent: a result for a task that is already done is ignored.
 
+`dev_mode` (optional, contracts addition 9): `true` when the worker ran with `RISC0_DEV_MODE=1`, so the proof is FAKE. It is stored as `task.dev_mode`; `job.dev_mode` becomes `true` if any task of the job reported `true`, `false` if tasks reported only `false`, and stays `null` if no task said either way. Bench and dashboard code should treat `null` as unknown, not as real.
+
 ## Leases and retries
 
-A running task is requeued when its worker's heartbeat expires or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails, its key is deleted and its objects are removed.
+A running task is requeued when its worker's heartbeat expires or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails: its other open tasks are marked failed and removed from the queue, its key is deleted and its objects are removed. Results that arrive later for a failed or cancelled job are ignored.
 
-## Object keys (bucket `vc-jobs`)
+## Object keys
 
-Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K) or `s3` (bucket `vc-jobs`). Keys: `jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
+Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K; the only backend vc-worker has today) or `s3` (the compose MinIO at port 9000, bucket `vc-blobs`, credentials from `infra/.env`). Keys: `jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
 
 ## For the autoscaler
 
@@ -66,7 +71,7 @@ Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_D
 
 ## For the dashboard
 
-SQLite database `control/vc.db`, with tables `job`, `task`, `worker` and `event`. Event kinds are `placement` (the message includes the reason), `task`, `lease`, `job` and `scaling`.
+SQLite database `control/vc.db` (compose: `infra/.run/control-data/vc.db`), with tables `job`, `task`, `worker` and `event`. Job and task status: `queued`, `running`, `done`, `failed`, `cancelled`. Event kinds are `placement` (the message includes the reason), `task`, `lease`, `job`, `cancel` and `scaling`. `job.dev_mode` / `task.dev_mode` mark fake proofs (see contract 3). Columns added in later versions are added to an existing `vc.db` automatically when the API starts.
 
 ## Placement rules
 

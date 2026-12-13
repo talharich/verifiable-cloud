@@ -26,11 +26,16 @@ class TaskResult(BaseModel):            # contract 3
     segments: Optional[int] = None
     cycles: Optional[int] = None
     error: Optional[str] = None
+    dev_mode: Optional[bool] = None     # contracts addition 9: true = RISC0_DEV_MODE, the proof is FAKE
 
-class EventIn(BaseModel):               # Talha's autoscaler posts here
+class EventIn(BaseModel):               # Part 3's autoscaler posts here
     kind: str                           # e.g. "scaling"
     message: str
     data: dict = {}
+    ts: Optional[float] = None          # when it happened (Unix s); default: data.decided_at, else receive time
+
+class CancelIn(BaseModel):
+    reason: str = "cancelled by user"
 
 @app.on_event("startup")
 def startup():
@@ -64,7 +69,7 @@ def job_status(job_id: str):
         if not job:
             raise HTTPException(404, "no such job")
         tasks = s.exec(select(Task).where(Task.job_id == job_id)).all()
-        return {**job.model_dump(), "tasks": {st: sum(t.status == st for t in tasks) for st in ("queued", "running", "done", "failed")}}
+        return {**job.model_dump(), "tasks": {st: sum(t.status == st for t in tasks) for st in ("queued", "running", "done", "failed", "cancelled")}}
 
 @app.get("/jobs/{job_id}/receipt")
 def receipt(job_id: str):
@@ -74,6 +79,15 @@ def receipt(job_id: str):
         raise HTTPException(409, "job not finished")
     return {"receipt_b64": base64.b64encode(infra.get(job.receipt_key)).decode(),
             "journal_b64": base64.b64encode(infra.get(job.journal_key)).decode()}
+
+@app.post("/jobs/{job_id}/cancel")
+def cancel(job_id: str, body: Optional[CancelIn] = None):
+    """Drop the job's queued tasks, mark it cancelled, erase its key and objects. A job that already
+    ended is left as it is ("changed": false)."""
+    out = graph.cancel_job(job_id, (body or CancelIn()).reason)
+    if out is None:
+        raise HTTPException(404, "no such job")
+    return out
 
 @app.post("/tasks/{task_id}/done")
 def task_done(task_id: str, res: TaskResult):
@@ -88,7 +102,7 @@ def metrics():
     with Session(engine) as s:
         jobs = s.exec(select(Job)).all()
     return {"queues": {p: v["queue"] for p, v in infra.cluster_state().items()},
-            "jobs": {st: sum(j.status == st for j in jobs) for st in ("queued", "running", "done", "failed")}}
+            "jobs": {st: sum(j.status == st for j in jobs) for st in ("queued", "running", "done", "failed", "cancelled")}}
 
 @app.get("/jobs/{job_id}/cost")
 def cost(job_id: str):
@@ -97,8 +111,14 @@ def cost(job_id: str):
 
 @app.post("/events")
 def add_event(e: EventIn):
+    data = dict(e.data)
+    if "ts" in data:                    # keep a data field named ts; it must not clash with the column
+        data["data_ts"] = data.pop("ts")
+    ts = e.ts
+    if ts is None and isinstance(data.get("decided_at"), (int, float)):
+        ts = float(data["decided_at"])  # the autoscaler's decision time (INTEGRATION_ISSUES #12)
     with Session(engine) as s:
-        log_event(s, e.kind, e.message, **e.data); s.commit()
+        log_event(s, e.kind, e.message, ts=ts, **data); s.commit()
     return {"ok": True}
 
 @app.post("/admin/mode/{mode}")         # used by the E3 experiment

@@ -6,7 +6,7 @@ r = redis.Redis.from_url(CFG["redis_url"], decode_responses=True)
 
 # Blob storage. "local" = a folder shared with vc-worker (its BLOB_DIR): key K is the file
 # <blob_dir>/K, written via temp file + rename, the same layout as worker/src/blob.rs.
-# "s3" = S3-compatible storage (SeaweedFS, MinIO, GCS), for when workers run on other machines.
+# "s3" = S3-compatible storage (the compose MinIO, or GCS), for when workers run on other machines.
 BACKEND = CFG.get("blob_backend", "s3")
 
 if BACKEND == "local":
@@ -59,6 +59,18 @@ else:
 
 def push(pool, msg: dict):
     r.rpush(f"q:{pool}", json.dumps(msg))
+
+def remove_queued(pool, job_id) -> int:
+    """Remove every task of job_id still waiting in q:<pool>; returns how many were removed.
+    Items carry the job key, so they are matched by their parsed job_id, not by text."""
+    removed = 0
+    for raw in r.lrange(f"q:{pool}", 0, -1):
+        try:
+            if json.loads(raw).get("job_id") == job_id:
+                removed += r.lrem(f"q:{pool}", 1, raw)
+        except ValueError:
+            continue
+    return removed
 
 def live_workers():                     # heartbeats expire after 15 s, so these are alive
     return [json.loads(v) for k in r.scan_iter("worker:*") if (v := r.get(k))]
