@@ -1,8 +1,9 @@
 # Morning report: Part 1 (overnight work, then integration fixes)
 
-_Last updated: 2026-12-13 (integration fixes, section I, branch `part1-integration-fixes`). Earlier sections:
-morning fixes 2026-12-09 (section 0), overnight 2026-12-08 (sections 1 to 5). Nothing is running except
-the local test MinIO noted in I.3._
+_Last updated: 2026-12-13 evening (integration fixes, section I incl. I.6 for issues 13 and 15 to 18, branch
+`part1-integration-fixes`). Earlier sections: morning fixes 2026-12-09 (section 0), overnight 2026-12-08 (sections
+1 to 5). The test MinIO and the ACL test Redis of I.6 were stopped after use; the local Redis on 6379 that
+the e2e tests use was already running and is left as it was._
 
 ## I. Integration fixes (2026-12-13, branch `part1-integration-fixes`)
 
@@ -22,6 +23,12 @@ cpp 2024.1.5 (the same versions `worker/Dockerfile` pins). "DEV MODE" = fake rec
 | 9 + Eisha's finding 3: safety classifier | Guest input is now action, policy, `weights: Vec<i32>` (exactly 4096), `bias: i32`. Classifier on `action.memo` exactly as `weights.json` / `docs/models.md`; score >= 0 → panic, no proof. `model_hash` defined in contracts addition 10. Code shared by guest and host: `vc_canonical::safety`; Python twin in `demo/common/canonical.py` | below (I.2) |
 | 9: fraud_check guest | `guests/fraud` (cargo-risczero, uses `guests/fixedlin`): batch in, `(model_hash, n_transactions, flagged)` out. `fixedlin` gained `dot_wide` / `WideLinearModel` (exact score at 2^32, needed because `bias_s2` is at 2^32). Contracts addition 11. Picked up by `make_programs_json.sh` automatically; vc-verify decodes it | below (I.2) |
 | 8: busy after the pop | `BLMOVE q:<pool> → processing:<id>` instead of BLPOP; busy heartbeat (with task_id) written immediately after the take, idle right after the result; `LREM` after reporting; at startup a worker requeues what an earlier run with the same id left in `processing:<id>` | dev e2e (local private, local public, S3): leftover requeued and handled at startup, list empty at the end. By hand (DEV MODE): heartbeat `busy`/`t_hb` 0.3 s after the push, `idle` after |
+| merge of origin/main (Eisha's PRs #5, #6) | Merged into this branch. One conflict, `docs/contracts.md`: both sides added an addition 9 for `dev_mode` with the same meaning; I kept Eisha's text (it describes the control plane as built), added one line saying vc-worker sends it, and kept my 10 and 11 after it | after the merge: worker unit tests 5 of 5, DemoBank 31 of 31, canonical 3 of 3, `e2e.sh dev` PASS |
+| 15 dev-mode data in `bench/results/` | Dev rows split out of `day1_hashloop.csv` (12), `e2e_tasks.csv` (112) and `split_merge_steps.csv` (61) into `worker/results/dev/` (same names); 18 dev logs moved to `worker/results/dev/logs/`. `mode` column (`real`) added to `e5_laptop_preview.csv` and `e5_laptop_preview_status.csv`. Every writer now picks the folder from its mode: `e2e.sh`, hashloop host (+ `sweep.sh`; a dev run refuses a `HASHLOOP_CSV` under bench/results), `split_prove_merge`, the agent_safety / fraud test hosts (now write their own log), the E5 script (always real, labels rows `real`) | Rafay's `bench/check_results.py`: 8 of 9 CSVs ok; the 1 failing is Eisha's `e3_dry.csv` (fake workers, came with main), which part3-infra commit `03e3750` already moves to `infra/results/` byte-identically, so I left it alone (touching it would conflict). Without it: 0 failing. Dev runs of each writer checked: bench/results unchanged (md5) |
+| 16 keys carry no pool | Keys are `<pool>/jobs/<job_id>/...`. vc-worker builds segment and journal keys from the task's `pool`, refuses a task whose pool or job_id is not a plain `[A-Za-z0-9_-]+` name; keys in the message are used as given. `e2e.sh` / `mock_control.py` use and check the layout. Optional `AWS_SESSION_TOKEN`. Contracts addition 12. Eisha's half is listed in the PR | DEV MODE: e2e private + public PASS, nothing under the old `jobs/`; bad pools `a/b`, `..`, `""` and job_id `j_1/../../x` refused. Local MinIO with STS credentials limited to `vc-blobs/public/*`: public job e2e PASS; the same credentials get 403 AccessDenied on `private/...`, `confidential/...` and pool-less `jobs/...` |
+| 17 per-pool Redis users | Checked every command (I.6). One change: the startup requeue (`LMOVE`) now runs before the heartbeat thread, so a worker whose user/pool/id prefix doesn't fit exits 1 with a clear NOPERM message and never writes a heartbeat. `e2e.sh` takes `ADMIN_REDIS_URL` / `REDIS_URL` / `E2E_WORKER_ID` | Local Redis 8.0.5 set up by part3-infra's own `infra/redis/start.sh` (only ACL file path and port changed): real vc-worker, full DEV MODE e2e job as `vc-private`, `vc-confidential`, `vc-public`: PASS, 0 NOPERM |
+| 18 a task can run twice | prove, join, finalize check their `output_key` first; if valid, skip and report `"skipped_existing": true` (contracts addition 13; check details in I.6). New `worker/tests/idempotent.sh` | **Real proofs** and DEV MODE, I.6 |
+| 13 demo timing | No code change. The demo line becomes "the safety check takes **about a minute**": 67.2 s wall time for the real job (I.2) | (number from I.2, not re-measured) |
 
 ### I.2 Safety classifier and fraud guest: numbers
 
@@ -92,15 +99,13 @@ was running. Its log is not in the repo; the numbers above are from the clean re
 - **MinIO:** dl.min.io answers **410 Gone** (community binaries are archived), so I took the `minio` binary
   (`RELEASE.2026-12-10T19-06-49Z`) out of the Chainguard image the infra compose pins
   (`cgr.dev/chainguard/minio@sha256:8f5871e8…`, amd64 layer digest checked) with curl, no Docker, no account.
-  It is in `~/bin/minio`, data in `~/minio-data`, throwaway local credentials, listening on 127.0.0.1:9000 only.
+  It is in `~/bin/minio`, data in `~/minio-data`, throwaway local credentials, listening on 127.0.0.1:9000 only. (Not running now. The issue 16 test in I.6 used a fresh throwaway
+  instance of the same binary on 127.0.0.1:9100, data in a scratch folder, since stopped.)
 
 ### I.4 For Eisha / Rafay
 
-- **Eisha:** to store dev mode: add `dev_mode: Optional[bool] = None` to `TaskResult` in `control/main.py`;
-  add `dev_mode: Optional[bool] = None` to `Task` and `Job` in `control/db.py`; in `graph.on_task_done` set
-  `t.dev_mode = res.dev_mode` and `job.dev_mode = bool(job.dev_mode) or bool(res.dev_mode)`. `init_db` uses
-  `create_all`, which does not add columns to an existing `vc.db`: delete it or `ALTER TABLE task/job ADD COLUMN
-  dev_mode BOOLEAN`. Optional: requeue `processing:<id>` of workers whose heartbeat expired (issue 8).
+- **Eisha:** dev mode storage is done on main (her `12acb23`). Still needed: the control-plane half of issue 16
+  (pool-first keys, exact list in the PR body and I.6), at the same time as this branch is deployed.
 - **Eisha's files I changed:** `bench/make_inputs.py` only (new safety input format: `Vec<i32>` weights + `i32`
   bias instead of the weights file as bytes; new `bench/inputs/fraud_check.bin` = all 498 test rows; byte-identical
   to the guests' `host write-input`). I added the cargo project files inside her `guests/fraud/` folder; her
@@ -109,7 +114,9 @@ was running. Its log is not in the repo; the numbers above are from the clean re
 - **Rafay:** build + push one worker image from this branch, extract programs.json/vc-verify from it, then the
   `compose.programs-fix.yml` override can go. Workers on VMs: `BLOB_BACKEND=s3`, `S3_ENDPOINT=http://<laptop ts
   ip>:9000`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (optional `S3_REGION`). Redis must be >= 6.2
-  (BLMOVE; compose has 7.4). Issue 13: the safety check is now 1 chunk, 67.2 s on the laptop (still over a minute).
+  (BLMOVE; compose has 7.4). Issue 13: the safety check is now 1 chunk, 67.2 s on the laptop: "about a minute".
+  Build ONE image from the merge commit of this PR (it also has issues 15 to 18), then extract programs.json + vc-verify
+  from it, commit that programs.json, and remove `compose.programs-fix.yml`.
 
 ### I.5 Decisions I took (tell me if you want them different)
 
@@ -118,6 +125,71 @@ was running. Its log is not in the repo; the numbers above are from the clean re
 - The fraud journal also commits **`n_transactions`** next to model hash and flagged count, so "101" has its
   denominator. It does not commit a hash of the batch.
 - An injection rejection's panic message contains the score (no text from the memo).
+
+
+### I.6 Issues 15 to 18 (2026-12-13 evening)
+
+**Issue 17: every Redis command and key vc-worker uses** (redis-rs 0.27.6; the worker itself, not e2e.sh):
+
+| Command | Keys | When |
+|---|---|---|
+| AUTH user pass; CLIENT SETINFO x2 (errors ignored); SELECT only if the URL's db is not 0 | none | each of its 2 connections |
+| `LMOVE processing:<id> q:<pool> RIGHT LEFT` | processing:<id>, q:<pool> | startup, before the first heartbeat |
+| `BLMOVE q:<pool> processing:<id> LEFT RIGHT 2` | q:<pool>, processing:<id> | take a task |
+| `SET worker:<id> <json> EX 15` | worker:<id> | heartbeat (5 s tick, at once on take and after the result) |
+| `LREM processing:<id> 1 <msg>` | processing:<id> | after reporting the result |
+| `DEL worker:<id>` | worker:<id> | clean shutdown |
+
+All six commands and all three key patterns are allowed for each pool user in part3-infra's `infra/redis/start.sh`
+(`~q:<pool> ~worker:<prefix>* ~processing:<prefix>*`, commands `SET DEL BLPOP BLMOVE LMOVE LREM` + handshake),
+**provided `--pool` is the user's pool and `--id` starts with the pool's prefix** (`private-`, `vc-conf-`,
+`vc-public-`). Part 3's compose private worker has no `--id`: its default `private-<host>-<pid>` matches; VMs pass
+their name. Test (DEV MODE, local Redis 8.0.5 started by that script, throwaway local passwords): a full e2e job with
+the real vc-worker as `vc-private` (`private-acltest`), `vc-confidential` (`vc-conf-acltest`) and `vc-public`
+(`vc-public-acltest`): **PASS for all three, 0 NOPERM** in the worker logs, every command above exercised (startup
+requeue of a leftover task included). `vc-private` with no `--id`: heartbeat `worker:private-DESKTOP-35FB2HV-7219`,
+no errors. Wrong pool (`vc-public` user, `--pool private`) and wrong id (`--id evil-1`): exit 1 at the startup
+LMOVE with "NOPERM ... check --pool and the --id prefix", no heartbeat written (before the fix one was left for 15 s).
+
+**Issue 16, for Eisha** (control/, not edited by me): `control/graph.py` `input_key`, `seg_key`, `rcpt_key` take the
+pool and return `f"{pool}/jobs/{j}/..."` (callers pass `job.pool`); execute `output_key` (line 25) and finalize
+`output_key` (line 122) to `f"{job.pool}/jobs/{job.id}/journal.bin"` / `.../receipt.bin`; the four
+`infra.delete_prefix(f"jobs/{job.id}/")` calls (lines 54, 82, 98, 137) to `f"{job.pool}/jobs/{job.id}/"`;
+`control/main.py:57` `graph.input_key(pool, jid)`; `control/fake_worker.py:40, 50` `f"{msg['pool']}/jobs/..."`.
+Jobs already in `vc.db` keep their stored `receipt_key` / `journal_key`, so GET receipt still works for them.
+
+**Issue 18: idempotent tasks.** Valid existing output = prove: seal verifies (`verify_integrity`) and the claim is the
+one proving this segment gives (pre/post state Merkle roots, exit kind, input, output, read from the segment blob's
+executor claim, built as risc0's `decode_from_seal_v2` does); join: seal verifies and the claim is left joined with
+right; finalize: journal matches the job's and the receipt verifies against the image ID (checked before reading
+the root). Dev mode accepts only risc0's fake receipt shape; a real worker never accepts a fake one.
+`worker/tests/idempotent.sh` pushes every prove/join/finalize message a second time (same message, same task_id)
+and then corrupts outputs.
+
+**Real proofs** (job `j_idem_real_20261213-171726`, hash_loop 5 loops, po2 16 = 2 segments, pool private, one worker;
+source `bench/results/idempotent_tasks.csv`, logs `bench/results/logs/idempotent_real.log` and
+`idempotent_real_worker_20261213-171726.log`):
+
+| Step | First run | Same task again |
+|---|---|---|
+| prove 0 | 39.22 s | **0.016 s, skipped_existing true** |
+| prove 1 | 38.52 s | **0.016 s, skipped** |
+| join 0+1 | 21.30 s | **0.016 s, skipped** |
+| finalize | 0.015 s | 0.015 s, skipped |
+
+Corrupted or wrong outputs, each redone (not trusted), then skipped on the next push (0.015 to 0.018 s):
+rcpt/0 with one flipped byte (re-proven, 32.00 s), rcpt/0 truncated (32.30 s), **segment 1's valid receipt copied to
+rcpt/0** (34.80 s: rejected because its pre/post state is another segment's), root join with a flipped byte (24.50 s),
+final receipt with a flipped byte (0.028 s). Worker log: 5 "exists but is not valid" lines. Final receipt
+vc-verify **VALID** (succinct, loops 5). Whole script 3 min 50 s wall, peak RSS 1,482,196 KB.
+**DEV MODE** (fake receipts, logic only; 400 loops, po2 19, 4 segments; rows in `worker/results/dev/idempotent_tasks.csv`):
+same checks without the other-segment case (fake receipts are all identical): PASS, every repeat skipped.
+
+Final regression on the branch tip: worker unit tests 5 of 5, `e2e.sh dev` PASS, DemoBank 31 of 31, canonical 3 of 3.
+(My mistake, no effect on any number: a plain `cargo test --release` rebuilt 6 test binaries in parallel and pushed WSL
+into swap; I stopped it and reran `cargo test --release --lib -j 2`, where all the unit tests are.)
+
+**Issue 13:** the demo line becomes "the safety check takes about a minute" (67.2 s, real, I.2).
 
 
 ## 0. Morning fixes (2026-12-09)

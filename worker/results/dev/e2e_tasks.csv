@@ -228,3 +228,12 @@ dev,j_e2e_dev_20261213-170843,400,19,private,t_20261213-170843_6,join,0.000,priv
 dev,j_e2e_dev_20261213-170843,400,19,private,t_20261213-170843_7,join,0.000,private/jobs/j_e2e_dev_20261213-170843/rcpt/2-3.bin,ok
 dev,j_e2e_dev_20261213-170843,400,19,private,t_20261213-170843_8,join,0.000,private/jobs/j_e2e_dev_20261213-170843/rcpt/0-3.bin,ok
 dev,j_e2e_dev_20261213-170843,400,19,private,t_20261213-170843_9,finalize,0.001,private/jobs/j_e2e_dev_20261213-170843/receipt.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_1,execute,0.100,private/jobs/j_e2e_dev_20261213-173635/seg/,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_2,prove,0.002,private/jobs/j_e2e_dev_20261213-173635/rcpt/0.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_3,prove,0.001,private/jobs/j_e2e_dev_20261213-173635/rcpt/1.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_4,prove,0.001,private/jobs/j_e2e_dev_20261213-173635/rcpt/2.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_5,prove,0.001,private/jobs/j_e2e_dev_20261213-173635/rcpt/3.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_6,join,0.000,private/jobs/j_e2e_dev_20261213-173635/rcpt/0-1.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_7,join,0.000,private/jobs/j_e2e_dev_20261213-173635/rcpt/2-3.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_8,join,0.000,private/jobs/j_e2e_dev_20261213-173635/rcpt/0-3.bin,ok
+dev,j_e2e_dev_20261213-173635,400,19,private,t_20261213-173635_9,finalize,0.001,private/jobs/j_e2e_dev_20261213-173635/receipt.bin,ok
