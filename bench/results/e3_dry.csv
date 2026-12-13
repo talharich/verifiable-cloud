@@ -1,0 +1,10 @@
+mode,run,workers,jobs_done,jobs_failed,total_time_s,total_cost_usd,secrets_seen_by_untrusted,substituted
+all_public,1,fake,10,0,73.2,0.001365,5,fraud_check
+all_public,2,fake,10,0,70.6,0.001335,5,fraud_check
+all_public,3,fake,10,0,72.1,0.001347,5,fraud_check
+all_private,1,fake,10,0,144.7,0.006643,0,fraud_check
+all_private,2,fake,10,0,142.0,0.006433,0,fraud_check
+all_private,3,fake,10,0,146.8,0.006717,0,fraud_check
+hybrid,1,fake,10,0,47.2,0.004508,0,fraud_check
+hybrid,2,fake,10,0,42.9,0.004208,0,fraud_check
+hybrid,3,fake,10,0,40.5,0.00428,0,fraud_check

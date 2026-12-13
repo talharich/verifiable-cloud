@@ -1,6 +1,6 @@
 import json, time, uuid
 from typing import Optional
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlmodel import SQLModel, Field, Session, create_engine, select
 from control.config import CFG
 
@@ -25,7 +25,7 @@ class Job(SQLModel, table=True):
     sensitivity: str                    # high | medium | low
     pool: str                           # private | confidential | public
     segment_po2: int = 19
-    status: str = "queued"             # queued | running | done | failed
+    status: str = "queued"             # queued | running | done | failed | cancelled
     n_segments: Optional[int] = None
     cycles: Optional[int] = None
     receipt_key: Optional[str] = None
@@ -33,6 +33,7 @@ class Job(SQLModel, table=True):
     created_at: float = Field(default_factory=time.time)
     finished_at: Optional[float] = None
     error: Optional[str] = None
+    dev_mode: Optional[bool] = None     # True if any task reported a dev-mode (FAKE) proof; None = not reported
 
 class Task(SQLModel, table=True):
     id: str = Field(primary_key=True)
@@ -42,7 +43,7 @@ class Task(SQLModel, table=True):
     lo: Optional[int] = None            # segment range this task covers
     hi: Optional[int] = None
     message: str                        # the exact JSON pushed to Redis (without the key)
-    status: str = "queued"             # queued | running | done | failed
+    status: str = "queued"             # queued | running | done | failed | cancelled
     attempt: int = 1
     worker_id: Optional[str] = None
     queued_at: float = Field(default_factory=time.time)
@@ -51,6 +52,7 @@ class Task(SQLModel, table=True):
     lease_deadline: Optional[float] = None
     output_key: Optional[str] = None
     cost_usd: Optional[float] = None
+    dev_mode: Optional[bool] = None     # from the task result (contracts addition 9); None = worker did not say
 
 class Worker(SQLModel, table=True):
     id: str = Field(primary_key=True)
@@ -62,7 +64,7 @@ class Worker(SQLModel, table=True):
 class Event(SQLModel, table=True):     # append-only; Talha's dashboard reads this
     id: Optional[int] = Field(default=None, primary_key=True)
     ts: float = Field(default_factory=time.time)
-    kind: str                           # placement | task | job | lease | scaling
+    kind: str                           # placement | task | job | lease | scaling | cancel
     job_id: Optional[str] = None
     task_id: Optional[str] = None
     message: str
@@ -70,6 +72,20 @@ class Event(SQLModel, table=True):     # append-only; Talha's dashboard reads th
 
 def init_db():
     SQLModel.metadata.create_all(engine)
+    _add_missing_columns()
 
-def log_event(s: Session, kind, message, job_id=None, task_id=None, **data):
-    s.add(Event(kind=kind, message=message, job_id=job_id, task_id=task_id, data=json.dumps(data)))
+def _add_missing_columns():
+    """create_all() never alters an existing table, so a vc.db made by an older version would lack
+    new columns (e.g. dev_mode) and every query would fail. Add any missing column as nullable."""
+    with engine.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            have = {row[1] for row in conn.execute(text(f'PRAGMA table_info("{table.name}")'))}
+            for column in table.columns:
+                if column.name not in have:
+                    ctype = column.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ctype}'))
+
+def log_event(s: Session, kind, message, job_id=None, task_id=None, ts=None, **data):
+    """ts: when it happened (Unix seconds); default now. Lets a sender that re-sends later keep the real time."""
+    s.add(Event(kind=kind, message=message, job_id=job_id, task_id=task_id, data=json.dumps(data),
+                **({"ts": ts} if ts is not None else {})))
