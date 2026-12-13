@@ -67,7 +67,8 @@ def main():
             "task_id": msg["task_id"], "status": "error" if err else "ok", "worker_id": WID,
             "pool": args.pool, "started_at": t0, "ended_at": time.time(),
             "output_key": msg.get("output_key"), "segments": out.get("segments"),
-            "cycles": out.get("cycles"), "error": err})
+            "cycles": out.get("cycles"), "error": err,
+            "dev_mode": True})                         # fake proofs, so never mistaken for real ones
         state.update(state="idle", task_id=None); beat()
 
 if __name__ == "__main__":

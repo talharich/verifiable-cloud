@@ -1,9 +1,0 @@
-{
-  "identities": [
-    {
-      "name": "vc",
-      "credentials": [{"accessKey": "vcadmin", "secretKey": "vcadmin-secret"}],
-      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
-    }
-  ]
-}

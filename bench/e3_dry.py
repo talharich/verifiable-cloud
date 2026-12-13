@@ -46,7 +46,7 @@ for mode in ("all_public", "all_private", "hybrid"):
                 for p, s in MIX]
         while True:
             states = [httpx.get(f"{API}/jobs/{j['job_id']}").json()["status"] for j in jobs]
-            if all(st in ("done", "failed") for st in states):
+            if all(st in ("done", "failed", "cancelled") for st in states):
                 break
             time.sleep(2)
         costs = [httpx.get(f"{API}/jobs/{j['job_id']}/cost").json() for j in jobs]

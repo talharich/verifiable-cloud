@@ -1,23 +1,30 @@
-api_url: http://localhost:8001   # 8001: port 8000 is used by another project on this laptop
+# Defaults match the team stack in infra/docker-compose.yml. infra/make_control_config.py writes a
+# copy with the compose values (Redis password, /data DB, /blobs) and points VC_CONFIG at it.
+# Environment overrides (see control/config.py): VC_API_URL, VC_REDIS_URL, VC_S3_ACCESS_KEY, VC_S3_SECRET_KEY.
+api_url: http://localhost:8000   # compose, the Windows firewall rule and the VM startup scripts use 8000
 redis_url: redis://localhost:6379/0
 # Blob storage. local = a folder shared with vc-worker (set the worker's BLOB_DIR to the same
-# path); the only backend vc-worker has today. s3 = SeaweedFS/MinIO/GCS, needed once workers run on
+# path); the only backend vc-worker has today. s3 = the compose MinIO, needed once workers run on
 # other machines (vc-worker needs its S3 backend first; see worker/README.md "Blob storage").
 blob_backend: local
 blob_dir: blobs
-s3_endpoint: http://localhost:8333
-s3_access_key: vcadmin
-s3_secret_key: vcadmin-secret
-bucket: vc-jobs        # S3 bucket names need 3+ characters; "vc" is rejected
+s3_endpoint: http://localhost:9000   # compose MinIO (infra/docker-compose.yml)
+s3_access_key: ""                    # MINIO_ROOT_USER from infra/.env; set VC_S3_ACCESS_KEY or use the generated config
+s3_secret_key: ""                    # MINIO_ROOT_PASSWORD from infra/.env; never commit it
+bucket: vc-blobs                     # MINIO_BUCKET in infra/.env
 db_url: sqlite:///control/vc.db
 mode: hybrid            # hybrid | all_public | all_private
 usd_to_pkr: 278
+# Machine-only USD/hour for the VMs Part 3 actually runs (N2D quota is 0 in asia-south1).
+# Google Cloud Billing Catalog, asia-south1, effective 2026-12-11 (infra/INTEGRATION_ISSUES.md #3).
+# One task occupies one 4-vCPU / 16 GB worker. Not included: external IP (0.0025 Spot / 0.005
+# standard per VM-hour) and the 20 GB balanced disk (about 0.0033 per VM-hour).
 rates_usd_per_hour:
-  private: 0.169        # on-demand n2d-standard-4 equivalent (stated assumption)
-  confidential: 0.2027  # n2d-standard-4 + AMD SEV premium
-  public: 0.035         # n2d-standard-4 Spot
-# Real vc-worker on the laptop at po2 19 (MORNING_REPORT.md): prove+lift 113-130 s, join ~19 s,
-# execute and finalize under 1 s. Leases are 3x these.
+  private: 0.161        # on-demand e2-standard-4 equivalent (stated assumption: our own machine priced as a GCP VM)
+  confidential: 0.142   # c2d-standard-4 0.1199 + AMD SEV vCPU part 0.0219 (SEV per-GB part not in the catalog)
+  public: 0.0966        # e2-standard-4 Spot
+# Real vc-worker on the laptop at po2 19: prove+lift 113-137 s per segment, join ~20 s,
+# execute and finalize under 1 s (MORNING_REPORT.md, INTEGRATION_ISSUES.md #13). Leases are 3x these.
 expected_seconds: {execute: 10, prove: 150, join: 25, finalize: 5}
 lease_multiplier: 3
 max_attempts: 3

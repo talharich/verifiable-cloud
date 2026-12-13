@@ -17,7 +17,8 @@ def job_cost(s, job_id):
         by_pool[t.pool] = by_pool.get(t.pool, 0) + (t.cost_usd or 0)
         by_kind[t.kind] = by_kind.get(t.kind, 0) + (t.cost_usd or 0)
     total, fx = sum(by_pool.values()), CFG["usd_to_pkr"]
-    return {"job_id": job.id, "status": job.status, "sensitivity": job.sensitivity, "pool": job.pool,
+    return {"job_id": job.id, "status": job.status, "dev_mode": job.dev_mode,
+            "sensitivity": job.sensitivity, "pool": job.pool,
             "segments": job.n_segments,
             "proof_time_s": round(job.finished_at - job.created_at, 2) if job.finished_at else None,
             "worker_seconds": round(sum(t.ended_at - t.started_at for t in tasks), 2),

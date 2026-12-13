@@ -43,7 +43,13 @@ def parent(lo, hi, n):
 def retry_or_fail(s, t, job, reason):   # also used by the lease watchdog (Step 8)
     if t.attempt >= CFG["max_attempts"]:
         t.status, job.status, job.error = "failed", "failed", f"{t.kind} {t.id}: {reason}"
+        job.finished_at = time.time()
         log_event(s, "job", f"job {job.id} failed after {t.attempt} attempts: {reason}", job_id=job.id, task_id=t.id)
+        # the job is over: its other open tasks must not run or be requeued by the watchdog
+        infra.remove_queued(job.pool, job.id)
+        for other in s.exec(select(Task).where(Task.job_id == job.id, Task.id != t.id,
+                                               col(Task.status).in_(("queued", "running")))).all():
+            other.status = "failed"
         crypto.delete_job_key(job.id)
         infra.delete_prefix(f"jobs/{job.id}/")
         s.commit(); return
@@ -53,12 +59,47 @@ def retry_or_fail(s, t, job, reason):   # also used by the lease watchdog (Step 
     s.commit()
     infra.push(t.pool, with_key(json.loads(t.message)))
 
+def cancel_job(job_id, reason="cancelled by user"):
+    """Stop a job: drop its queued tasks from Redis, mark the job and its open tasks cancelled,
+    erase its key and its objects. A task already running on a worker finishes there; its result
+    is then ignored and anything it wrote is deleted (see on_task_done).
+    Returns None if there is no such job, else {"job_id", "status", "removed_from_queue", "changed"}."""
+    with LOCK, Session(engine) as s:
+        job = s.get(Job, job_id)
+        if job is None:
+            return None
+        if job.status in ("done", "failed", "cancelled"):
+            return {"job_id": job.id, "status": job.status, "removed_from_queue": 0, "changed": False}
+        removed = infra.remove_queued(job.pool, job.id)
+        open_tasks = s.exec(select(Task).where(Task.job_id == job.id, col(Task.status).in_(("queued", "running")))).all()
+        for t in open_tasks:
+            t.status, t.ended_at = "cancelled", t.ended_at or time.time()
+        job.status, job.error, job.finished_at = "cancelled", reason, time.time()
+        log_event(s, "cancel", f"job {job.id} cancelled: {reason} ({removed} queued task(s) removed, "
+                  f"{sum(t.status == 'cancelled' for t in open_tasks)} open task(s) cancelled)", job_id=job.id)
+        s.commit()
+        crypto.delete_job_key(job.id)
+        infra.delete_prefix(f"jobs/{job.id}/")
+        return {"job_id": job.id, "status": "cancelled", "removed_from_queue": removed, "changed": True}
+
 def on_task_done(res):
     with LOCK, Session(engine) as s:
         t = s.get(Task, res.task_id)
         if t is None or t.status in ("done", "failed"):
             return                      # late duplicate from a worker whose task was requeued
         job = s.get(Job, t.job_id)
+        if t.status == "cancelled" or job.status in ("failed", "cancelled"):
+            # the job ended while this task ran: ignore the result and delete what the worker wrote
+            # after the job's objects were removed
+            if t.status != "cancelled":
+                t.status = job.status
+            t.worker_id, t.ended_at = res.worker_id, res.ended_at
+            s.commit()
+            infra.delete_prefix(f"jobs/{job.id}/")
+            return
+        if res.dev_mode is not None:    # contracts addition 9: a dev-mode (FAKE) proof marks the whole job
+            t.dev_mode = res.dev_mode
+            job.dev_mode = bool(job.dev_mode) or res.dev_mode
         if res.status != "ok":
             return retry_or_fail(s, t, job, res.error or "worker error")
         t.status, t.worker_id, t.started_at, t.ended_at = "done", res.worker_id, res.started_at, res.ended_at
