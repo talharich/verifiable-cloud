@@ -1,0 +1,2 @@
+mode,when,scenario,backend,model,page,to,amount_pkr,memo,proof,rejected_by,bank_status,bank_reason,chunks,prove_s,first_step_to_bank_s
+real,2026-12-13T19:42:48,llm-honest,local,openai/gpt-oss-120b,http://127.0.0.1:8200/honest.html,ACC-2042,5000,"rent",valid,,200,"",1,76.77,79.40
