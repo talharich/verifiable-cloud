@@ -13,6 +13,8 @@
 #   the worker's default (19) is used.
 #   dev  : RISC0_DEV_MODE=1 (fake receipts; tests plumbing only)
 #   real : real proofs (slow; run it with nohup)
+# Results (integration issue 15): real -> bench/results/e2e_tasks.csv + bench/results/logs/;
+#   dev -> worker/results/dev/e2e_tasks.csv + worker/results/dev/logs/ (bench/results/ is real proofs only).
 # Env: SKIP_BUILD=1 to skip cargo build.
 #      BLOB_BACKEND=s3 (with S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) runs the
 #      same job against S3/MinIO instead of a local folder; the script itself reads and writes blobs
@@ -43,7 +45,8 @@ JOB="j_e2e_${MODE}_${STAMP}"; [[ "$PROGRAM" == hash_loop ]] || JOB="j_e2e_${PROG
 RUN_DIR="$W/.blobs/e2e-$STAMP"; mkdir -p "$RUN_DIR"
 export BLOB_DIR="$RUN_DIR/blobs"
 export PROGRAMS_JSON="${PROGRAMS_JSON:-$REPO/guests/programs.json}"   # e.g. guests/programs.local.json for a local build
-LOGDIR="$REPO/bench/results/logs"; mkdir -p "$LOGDIR"
+if [[ "$MODE" == real ]]; then RESULTS="$REPO/bench/results"; else RESULTS="$REPO/worker/results/dev"; fi
+LOGDIR="$RESULTS/logs"; mkdir -p "$LOGDIR"
 MOCK_LOG="$RUN_DIR/mock_results.jsonl"; : > "$MOCK_LOG"
 PORT="${MOCK_PORT:-18080}"
 export CONTROL_URL="http://127.0.0.1:$PORT"
@@ -199,7 +202,7 @@ grep -q "stopped cleanly" "$WLOG" || fail "worker log has no clean-stop line"
 echo "   SIGTERM: worker exited 0, heartbeat key removed"
 
 # 9. per-task timings from what the mock received (contract 3 started_at/ended_at)
-CSV="$REPO/bench/results/e2e_tasks.csv"
+CSV="$RESULTS/e2e_tasks.csv"
 python3 -I - "$MOCK_LOG" "$CSV" "$MODE" "$JOB" "$LOOPS" "$PO2" "$POOL" <<'PY'
 import json, os, sys
 log, csv, mode, job, loops, po2, pool = sys.argv[1:]

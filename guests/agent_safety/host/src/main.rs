@@ -11,6 +11,27 @@ use vc_canonical::safety;
 
 /// Same fields as the guest's Policy. Sent to the guest as JSON text (field order does not
 /// matter: the guest hashes the canonical form).
+
+/// Integration issue 15: the test run's log goes next to the results of its mode. Dev mode (fake receipts)
+/// -> worker/results/dev/logs/agent_safety_dev.log; real -> bench/results/logs/agent_safety_real.log (real proofs only).
+static LOG: std::sync::OnceLock<std::sync::Mutex<std::fs::File>> = std::sync::OnceLock::new();
+fn open_log(dev: bool) {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let dir = if dev { repo.join("worker/results/dev/logs") } else { repo.join("bench/results/logs") };
+    let path = dir.join(if dev { "agent_safety_dev.log" } else { "agent_safety_real.log" });
+    std::fs::create_dir_all(&dir).expect("create log dir");
+    let _ = LOG.set(std::sync::Mutex::new(std::fs::File::create(&path).expect("create log")));
+    eprintln!("log -> {}", path.display());
+}
+/// println! that also writes the line to the log opened by open_log (if any).
+macro_rules! say {
+    ($($t:tt)*) => {{
+        let line = format!($($t)*);
+        println!("{line}");
+        if let Some(f) = LOG.get() { use std::io::Write; let _ = writeln!(f.lock().unwrap(), "{line}"); }
+    }};
+}
+
 #[derive(Serialize, Clone)]
 struct Policy {
     policy_version: u32,
@@ -63,7 +84,7 @@ fn write_input(args: &[String]) -> anyhow::Result<()> {
     words.extend(risc0_zkvm::serde::to_vec(&model.bias_s)?);
     let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     std::fs::write(out, &bytes)?;
-    println!("wrote {} bytes of guest input to {out}", bytes.len());
+    say!("wrote {} bytes of guest input to {out}", bytes.len());
     Ok(())
 }
 
@@ -74,13 +95,14 @@ fn main() {
         return;
     }
     let dev = std::env::var("RISC0_DEV_MODE").map(|v| v == "1" || v.eq_ignore_ascii_case("true")).unwrap_or(false);
-    println!("== agent_safety_check tests ({})", if dev { "DEV MODE: fake receipts, logic only" } else { "REAL" });
+    open_log(dev);
+    say!("== agent_safety_check tests ({})", if dev { "DEV MODE: fake receipts, logic only" } else { "REAL" });
     let dir = env!("CARGO_MANIFEST_DIR");
     let model = load_model(&format!("{dir}/../weights.json")).expect("weights.json");
     let strings: Vec<TestString> =
         serde_json::from_str(&std::fs::read_to_string(format!("{dir}/../test_strings.json")).expect("test_strings.json")).unwrap();
     let want_mh = safety::model_hash(&model.weights, model.bias_s);
-    println!("  model_hash of weights.json: {}", hex::encode(want_mh));
+    say!("  model_hash of weights.json: {}", hex::encode(want_mh));
 
     let policy = Policy {
         policy_version: 3,
@@ -98,7 +120,7 @@ fn main() {
     let looser_json = serde_json::to_string(&looser).unwrap();
     let certified_ph = vc_canonical::action_hash(&serde_json::from_str(&policy_json).unwrap()).unwrap();
     let looser_ph = vc_canonical::action_hash(&serde_json::from_str(&looser_json).unwrap()).unwrap();
-    println!("  policy_hash of the test policy: {}", hex::encode(certified_ph));
+    say!("  policy_hash of the test policy: {}", hex::encode(certified_ph));
 
     // (name, action, policy json, expect approve)
     let cases: Vec<(&str, String, String, bool)> = vec![
@@ -136,14 +158,14 @@ fn main() {
     for t in &strings {
         let s = safety::score(&t.text, &model.weights, model.bias_s).unwrap();
         let ok = s == t.score && safety::is_injection(s) == t.injection;
-        println!("  {} score {s:>8} (expected {:>8}) {:?}", if ok { "PASS" } else { "FAIL" }, t.score, t.text);
+        say!("  {} score {s:>8} (expected {:>8}) {:?}", if ok { "PASS" } else { "FAIL" }, t.score, t.text);
         if !ok { failed += 1; }
     }
     // Wrong-size model: must be rejected, whatever the action.
     let short = Model { weights: model.weights[..4095].to_vec(), bias_s: model.bias_s };
     match run(ok_action, &policy_json, &short) {
-        Err(e) if format!("{e:#}").contains("REJECT: model must have exactly 4096 weights") => println!("  PASS model with 4095 weights: rejected, no receipt"),
-        other => { println!("  FAIL model with 4095 weights: {:?}", other.map(|_| "receipt produced")); failed += 1; }
+        Err(e) if format!("{e:#}").contains("REJECT: model must have exactly 4096 weights") => say!("  PASS model with 4095 weights: rejected, no receipt"),
+        other => { say!("  FAIL model with 4095 weights: {:?}", other.map(|_| "receipt produced")); failed += 1; }
     }
     let extra = strings.len() + 1;
 
@@ -158,7 +180,7 @@ fn main() {
                 let good = ah == want_ah && mh == want_mh && ph == want_ph && pv == policy.policy_version && v == 1
                     && (ph == certified_ph) != is_looser && (ph == looser_ph) == is_looser
                     && receipt.journal.bytes.len() == 392;
-                println!("  {:4} {name}: action_hash {} policy_hash {}{} v{pv} verdict {v} ({} B)",
+                say!("  {:4} {name}: action_hash {} policy_hash {}{} v{pv} verdict {v} ({} B)",
                     if good { "PASS" } else { "FAIL" }, &hex::encode(ah)[..16], &hex::encode(ph)[..16],
                     if ph == certified_ph { " (=test policy)" } else { " (NOT the test policy)" }, receipt.journal.bytes.len());
                 good
@@ -171,15 +193,15 @@ fn main() {
                     Some(t) => reason.contains(&format!("prompt injection in memo (score {} >= 0)", t.score)),
                     None => reason != "(no REJECT text)",
                 };
-                println!("  {} {name}: rejected, no receipt ({reason})", if good { "PASS" } else { "FAIL" });
+                say!("  {} {name}: rejected, no receipt ({reason})", if good { "PASS" } else { "FAIL" });
                 good
             }
-            (Ok(_), false) => { println!("  FAIL {name}: expected rejection but a receipt was produced"); false }
-            (Err(e), true) => { println!("  FAIL {name}: expected approval, got error {e:#}"); false }
+            (Ok(_), false) => { say!("  FAIL {name}: expected rejection but a receipt was produced"); false }
+            (Err(e), true) => { say!("  FAIL {name}: expected approval, got error {e:#}"); false }
         };
         if !pass { failed += 1; }
     }
     let total = cases.len() + extra;
-    println!("== {} of {} cases passed", total - failed, total);
+    say!("== {} of {} cases passed", total - failed, total);
     std::process::exit(if failed == 0 { 0 } else { 1 });
 }

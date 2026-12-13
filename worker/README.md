@@ -124,9 +124,14 @@ the journal are not encrypted: they are proofs and public output. Tool: `vc-cryp
   (same env: `BLOB_BACKEND`, `BLOB_DIR` / `S3_*`). The e2e test does all its blob I/O with it.
 - `vc-imageid <elf>`: image ID of a guest ELF.
 - `split_prove_merge <elf> <loops> [po2]`: the single-machine split, prove, lift, join, verify
-  test (Task 2). Writes step timings to `bench/results/split_merge_steps.csv`.
+  test (Task 2). Writes step timings to `split_merge_steps.csv` in `bench/results/` (real proofs) or
+  `worker/results/dev/` (dev mode).
 
 ## Tests
+
+Where results go (integration issue 15): `bench/results/` holds **real proofs only**. Every tool here picks
+the folder from its mode: real runs write `bench/results/` (CSV) and `bench/results/logs/`, dev-mode runs
+(fake receipts) write the same file names under `worker/results/dev/` and `worker/results/dev/logs/`.
 
 ```bash
 cargo test --release                       # blob store + AES-GCM unit tests

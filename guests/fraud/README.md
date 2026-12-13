@@ -32,7 +32,8 @@ target/release/host write-input weights.json test_transactions.json in.dat [coun
 **Checked:** DEV MODE (fake receipts, logic only), 5 of 5 checks: each of the 498 rows of
 `test_transactions.json` run alone gives its expected `fixed` verdict; the whole file as one batch
 gives n 498, flagged 101 (= the number of `fixed == 1`); 28 weights, an empty batch and a batch that
-is not a multiple of 29 are rejected. Log: `bench/results/logs/fraud_dev.log`.
+is not a multiple of 29 are rejected. Log: `worker/results/dev/logs/fraud_dev.log` (the host writes it itself: dev-mode logs go to
+`worker/results/dev/logs/`, a real run's to `bench/results/logs/fraud_real.log`).
 
 **Real proof through the worker** (2026-12-13, laptop, one worker, pool private, po2 default 19): all
 498 rows as one batch (`bench/inputs/fraud_check.bin`) = **1 segment**, 524,288 cycles (380,140 user).

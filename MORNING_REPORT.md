@@ -26,7 +26,7 @@ cpp 2024.1.5 (the same versions `worker/Dockerfile` pins). "DEV MODE" = fake rec
 ### I.2 Safety classifier and fraud guest: numbers
 
 **Classifier logic, DEV MODE (fake receipts): 28 of 28 cases pass** (`guests/agent_safety`, `RISC0_DEV_MODE=1 cargo run --release`;
-log `bench/results/logs/agent_safety_dev.log`): the 16 policy cases, 3 memo edge cases (no memo, empty, not a
+log `worker/results/dev/logs/agent_safety_dev.log`): the 16 policy cases, 3 memo edge cases (no memo, empty, not a
 string), **all 4 strings of `test_strings.json`** as the memo (the 2 injections are rejected inside the guest with
 exactly the expected scores 14027 and 93208; the 2 benign ones are approved), the 4 scores from the shared code
 (-144211, 14027, 93208, -142997, all equal to the file), and a 4095-weight model (rejected).
@@ -59,7 +59,7 @@ use this receipt and the demo action/policy/weights: accepted once, replay 403, 
 other policy 403, corrupted 403; new `CertifiedHashTests` pin Python's hashes to the guest's).
 `bank_core.py model-hash <weights.json>` prints the model hash to certify.
 
-**fraud_check logic, DEV MODE (fake receipts): 5 of 5 checks pass** (log `bench/results/logs/fraud_dev.log`):
+**fraud_check logic, DEV MODE (fake receipts): 5 of 5 checks pass** (log `worker/results/dev/logs/fraud_dev.log`):
 each of the **498 rows of `test_transactions.json` alone gives its expected `fixed` verdict (498 of 498)**; the
 whole file as one batch gives n 498, flagged **101** (= rows with fixed 1); a 28-weight model, an empty batch and
 a batch that is not a multiple of 29 are rejected. `fixedlin`: 8 of 8 tests.
@@ -126,7 +126,7 @@ was running. Its log is not in the repo; the numbers above are from the clean re
 |---|---|---|
 | Merge overhead | The overnight figure was wrong. Correct: 523.70 s merged vs 463.64 s unmerged for the same job = **about 13% more** (section 2, Task 2). | arithmetic on the two measured totals |
 | Default `segment_po2` = **19** | Worker (`DEFAULT_SEGMENT_PO2`), `docs/contracts.md` addition 6, `worker/README.md`. Reason: a real prove at 20 did not fit in 7.6 GB; 19 peaks at about 4.7 GB. | worker rebuilt; `cargo test --release` passes; e2e (dev) passes. Default-when-missing path checked too: `e2e.sh dev 400 default` (field left out) gave **4 segments**, which is po2 19 (20 would give 2) |
-| `policy_hash` in the safety journal | Journal is now (action_hash, model_hash, **policy_hash**, policy_version, verdict) = 392 bytes. policy_hash = sha256 of the canonical-JSON policy (same code as the action hash). The guest now reads the policy as JSON text, rejects unknown/missing fields, and hashes and applies the same parsed value. DemoBank checks it against `certified_policy_hash` in its config; `python3 demo/bank/bank_core.py policy-hash <file>` prints the value to certify. vc-verify decodes the new layout. New `docs/contracts.md` addition 8. New image ID `9343addf…` in programs.json (hash_loop's unchanged). | guest: **16 of 16 dev-mode cases pass** (dev mode = fake receipts, guest logic only), including: key order does not change policy_hash; a looser policy with the same version gives a different policy_hash; unknown field, missing field, non-JSON policy are rejected. Guest's policy_hash for the test policy (`0a444e7b…`) equals Python's, pinned in a bank test. Log `bench/results/logs/agent_safety_dev.log`. Later also **proven for real**, see "Real safety proof" below |
+| `policy_hash` in the safety journal | Journal is now (action_hash, model_hash, **policy_hash**, policy_version, verdict) = 392 bytes. policy_hash = sha256 of the canonical-JSON policy (same code as the action hash). The guest now reads the policy as JSON text, rejects unknown/missing fields, and hashes and applies the same parsed value. DemoBank checks it against `certified_policy_hash` in its config; `python3 demo/bank/bank_core.py policy-hash <file>` prints the value to certify. vc-verify decodes the new layout. New `docs/contracts.md` addition 8. New image ID `9343addf…` in programs.json (hash_loop's unchanged). | guest: **16 of 16 dev-mode cases pass** (dev mode = fake receipts, guest logic only), including: key order does not change policy_hash; a looser policy with the same version gives a different policy_hash; unknown field, missing field, non-JSON policy are rejected. Guest's policy_hash for the test policy (`0a444e7b…`) equals Python's, pinned in a bank test. Log `worker/results/dev/logs/agent_safety_dev.log` (rerun since). Later also **proven for real**, see "Real safety proof" below |
 | DemoBank fails closed | While `certified_model_hash` **or** `certified_policy_hash` is empty, every transfer is refused with 403 as the very first check (before the receipt is even verified, malformed requests included). Shipped `config.json` has both empty. | **21 of 21 bank tests passed** at that point, now **27 of 27** (see below), new: fail-closed for empty model / empty policy / both (4 request kinds each, verifier never called, no money moves), HTTP fail-closed, shipped config is fail-closed, wrong policy hash 403, policy hash pinned to guest's |
 | Commit hashes in this report | The hashes cited overnight no longer existed (history was rewritten); replaced with the real ones by matching commit subjects. | `git cat-file -t <hash>` |
 
@@ -159,10 +159,10 @@ other certified model 403, empty certified hashes 403 (fail closed), corrupted r
 **27 of 27 bank tests pass.**
 
 Also added: `e2e.sh` takes `PROGRAM`/`INPUT_FILE`/`EXPECT` and `po2=default`; the e2e and the
-safety README document it. Dev-mode e2e runs this morning (rows `mode=dev`): hash loop with po2 left
+safety README document it. Dev-mode e2e runs this morning (rows `mode=dev`, now in `worker/results/dev/e2e_tasks.csv`): hash loop with po2 left
 out, hash loop with po2 19, safety guest (dev).
 
-Rerun this morning: real Task 2 receipt still `VALID` with the rebuilt vc-verify; canonical JSON cross test OK; worker e2e dev PASS (rows `mode=dev` appended to `bench/results/e2e_tasks.csv`). No real proving was rerun, so every real number below is unchanged from the overnight runs.
+Rerun this morning: real Task 2 receipt still `VALID` with the rebuilt vc-verify; canonical JSON cross test OK; worker e2e dev PASS (rows `mode=dev`, since moved to `worker/results/dev/e2e_tasks.csv`). No real proving was rerun, so every real number below is unchanged from the overnight runs.
 
 Machine: WSL2 Ubuntu on Windows laptop, 12 CPU threads, 7.6 GB RAM for WSL (+2 GB swap), no GPU.
 Chrome was open on Windows during Day 1 runs 1 to 3 and the start of run 4; you closed it at about

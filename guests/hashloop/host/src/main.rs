@@ -100,13 +100,19 @@ fn main() {
     println!("final hash starts  : {}", &hash_hex[..16]);
 
     // Append a CSV row.
-    // HASHLOOP_CSV overrides the output file (used by the E5 laptop preview); default = Day 1 CSV.
+    // HASHLOOP_CSV overrides the output file (used by the E5 laptop preview); default = Day 1 CSV
+    // (bench/results/day1_hashloop.csv when real, worker/results/dev/day1_hashloop.csv in dev mode).
+    // bench/results/ is for REAL proofs only (integration issue 15): dev-mode rows go to
+    // worker/results/dev/day1_hashloop.csv, and a dev run never writes into bench/results/.
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let default = if dev { repo.join("worker/results/dev/day1_hashloop.csv") } else { repo.join("bench/results/day1_hashloop.csv") };
     let path: PathBuf = match std::env::var("HASHLOOP_CSV") {
-        Ok(p) => PathBuf::from(p),
-        Err(_) => {
-            let home = std::env::var("HOME").expect("HOME not set");
-            [home.as_str(), "verifiable-cloud", "bench", "results", "day1_hashloop.csv"].iter().collect()
+        Ok(p) if dev && p.contains("bench/results") => {
+            eprintln!("dev mode: not writing to {p} (bench/results is for real proofs only); using {}", default.display());
+            default
         }
+        Ok(p) => PathBuf::from(p),
+        Err(_) => default,
     };
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let new_file = !path.exists() || std::fs::metadata(&path).map(|m| m.len() == 0).unwrap_or(true);

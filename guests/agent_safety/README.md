@@ -73,7 +73,8 @@ score in the panic message), the 4 expected scores from the shared classifier co
 4095 weights.
 
 Dev mode runs the guest code for real but makes **fake** receipts, so it tests the logic only.
-Log of the last run: `bench/results/logs/agent_safety_dev.log`. After changing the guest, rerun
+Log of the last run: `worker/results/dev/logs/agent_safety_dev.log` (the host writes it itself; a real run
+writes `bench/results/logs/agent_safety_real.log`: `bench/results/` is for real proofs only). After changing the guest, rerun
 `worker/scripts/make_programs_json.sh` so `guests/programs.json` has the new image ID.
 
 **Real proof through the worker, with the classifier** (2026-12-13, laptop, one worker, pool

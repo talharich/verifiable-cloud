@@ -146,7 +146,7 @@ class PlumbingStubVerifierTests(unittest.TestCase):
 
     def test_policy_hash_matches_guest(self):
         # Printed by the agent_safety_check guest itself for TEST_POLICY (dev-mode run of
-        # guests/agent_safety/host, log bench/results/logs/agent_safety_dev.log).
+        # guests/agent_safety/host, log worker/results/dev/logs/agent_safety_dev.log).
         self.assertEqual(POLICY, "0a444e7b12fd061f9eebd98a8b68667443cb9d7dea255c275eafa97ab521f29a")
 
     def test_policy_hash_ignores_key_order(self):
