@@ -9,7 +9,8 @@ _db = os.path.join(_tmp, "vc.db")
 _cfg = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config.yaml")))
 _cfg.update({"db_url": f"sqlite:///{_db}", "blob_backend": "local", "blob_dir": os.path.join(_tmp, "blobs"),
              "redis_url": os.environ.get("VC_TEST_REDIS_URL", "redis://localhost:6379/15"),
-             "api_url": "http://testserver"})
+             "api_url": "http://testserver",
+             "watchdog": False})        # tests call leases.check_once() with their own clock
 with open(os.path.join(_tmp, "config.yaml"), "w") as f:
     yaml.safe_dump(_cfg, f)
 os.environ["VC_CONFIG"] = os.path.join(_tmp, "config.yaml")

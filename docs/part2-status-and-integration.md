@@ -52,12 +52,13 @@ FNV-1a word hashing for the classifier still stands. The SeaweedFS store, bucket
 
 | # | Issue | Fix |
 | --- | --- | --- |
-| 3 | Rates were for n2d machines (N2D quota is 0) | `rates_usd_per_hour`: public 0.0966 (e2-standard-4 Spot), confidential 0.142 (c2d-standard-4 + AMD SEV), private 0.161 (on-demand e2-standard-4 equivalent). asia-south1 catalog prices from Part 3. Cost numbers produced before this change used the old rates |
+| 3 | Rates were for n2d machines (N2D quota is 0) | `rates_usd_per_hour`, all-in per worker VM (machine + external IP + 20 GB disk): public 0.102 (e2-standard-4 Spot 0.0966 + 0.0025 + 0.0033), confidential 0.150 (c2d-standard-4 + AMD SEV 0.142 + 0.005 + 0.0033), private 0.161 (on-demand e2-standard-4 machine price; our own machine has no IP or cloud disk). asia-south1 catalog prices from Part 3. Cost numbers produced before this change used the old rates |
 | 4 | Dev-mode (fake) proofs not recorded | Optional `dev_mode` in the task result (contracts addition 9), stored in `task.dev_mode`; `job.dev_mode` is true if any task said true, null if none said either way. Shown in `GET /jobs/{id}` and `/cost`. The fake worker reports `true`. **vc-worker still has to send it (Part 1)** |
 | 5 | Storage defaults differed from compose | Defaults now match `infra/docker-compose.yml`: MinIO at :9000, bucket `vc-blobs`, no committed keys (set `VC_S3_ACCESS_KEY` / `VC_S3_SECRET_KEY` or use the generated config). SeaweedFS and `control/s3.json` are removed; `control/dev-compose.yml` is Redis-only for working on control/ alone |
 | 6 | Port 8001 vs 8000 | `api_url` defaults to 8000; `VC_API_URL` overrides it where 8000 is taken |
 | 7 | No requirements file | `control/requirements.txt` (pinned, tested together) and `control/requirements-dev.txt` (tests + training). `infra/control-api/Dockerfile` can install from it |
 | 11 | No way to cancel a job | `POST /jobs/{id}/cancel` and `vc cancel <job>`: queued tasks removed from Redis, job and open tasks `cancelled`, key and objects erased, `cancel` event. A late result from a task that was running is ignored and its output deleted |
+| 14 | Lease gaps: a worker dying within ~5 s of taking a task left it stuck forever; a worker restarted under the same id made its task wait the full lease (450 s for a prove) | The watchdog also requeues (a) a queued task that is in no Redis queue and named by no heartbeat, and (b) a running task whose worker is alive but no longer names it. Both only after `orphan_grace_s` (20 s, above the 15 s heartbeat expiry) across checks, so a worker between BLPOP and its busy heartbeat is never mistaken for a lost one. Dead heartbeats and expired leases work as before |
 | 12 | `POST /events` had no timestamp | Optional `ts`; without it `data.decided_at` is used (so the autoscaler needs no change), else the receive time |
 
 Also fixed while doing these: when a job failed after 3 attempts, its other open tasks stayed queued and their late results were still processed (they could push joins or a finalize for a dead job). They are now marked failed, removed from the queue, and late results are ignored. Existing `vc.db` files get the new columns automatically at API start. Tests: 19 pass, including API tests for the migration, dev_mode, cancel and event timestamps (`control/tests/test_api.py`, needs a local Redis; it uses database 15).
@@ -79,7 +80,7 @@ Also fixed while doing these: when a job failed after 3 attempts, its other open
 
 ### Part 2
 
-- [x] **E3 dry run** on fake workers (Dec 12): `bench/results/e3_dry.csv`, 90 of 90 jobs done. `secrets_seen_by_untrusted` is **5 / 0 / 0** for all_public / all_private / hybrid in all 3 runs. Only that column is a real result; time and cost come from fake workers at 50x speed (about 72 / 145 / 44 s per run, with hybrid fastest because it uses all three pools). `fraud_check` ran as `hash_loop` until its guest exists.
+- [x] **E3 dry run** on fake workers (Dec 12): `infra/results/e3_dry.csv`, 90 of 90 jobs done. `secrets_seen_by_untrusted` is **5 / 0 / 0** for all_public / all_private / hybrid in all 3 runs. Only that column is a real result; time and cost come from fake workers at 50x speed (about 72 / 145 / 44 s per run, with hybrid fastest because it uses all three pools). `fraud_check` ran as `hash_loop` until its guest exists.
 - [ ] **Clean re-run of the preemption test** with the real worker: kill `vc-worker` mid-prove and watch the task requeue on heartbeat expiry and finish on a second worker.
 - [ ] Push `part2-control-plane` and open a PR into `main` (Eisha).
 - [ ] Check the deepset/prompt-injections licence before anything is published.
@@ -96,7 +97,7 @@ Also fixed while doing these: when a job failed after 3 attempts, its other open
 
 ### Known limits for the report
 
-- A worker killed between popping a task and its first busy heartbeat leaves the task queued until someone notices. vc-worker could heartbeat as busy before it pops.
+- A worker killed between popping a task and its first busy heartbeat costs about 20 s (`orphan_grace_s`) before the task is requeued; it used to stay queued forever (#14). vc-worker marking itself busy before the pop (#8) would remove even that.
 - The control plane does not check `program` against `programs.json`; an unknown program fails on the worker and is retried 3 times.
 - A worker that holds a key sees the secret: a prove task decrypts its segment, which contains guest memory. This is why a job never leaves its pool.
 - No auth on the API or Redis. Reachable only on the laptop or over Tailscale.

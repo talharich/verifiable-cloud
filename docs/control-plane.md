@@ -57,7 +57,7 @@ Config: `control/config.yaml`, or the file named by `VC_CONFIG` (compose uses th
 
 ## Leases and retries
 
-A running task is requeued when its worker's heartbeat expires or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails: its other open tasks are marked failed and removed from the queue, its key is deleted and its objects are removed. Results that arrive later for a failed or cancelled job are ignored.
+The watchdog checks every 5 s. A running task is requeued when its worker's heartbeat expires, when its worker is alive but its heartbeat no longer names the task (restarted under the same id) for `orphan_grace_s` (20 s), or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails: its other open tasks are marked failed and removed from the queue, its key is deleted and its objects are removed. Results that arrive later for a failed or cancelled job are ignored.
 
 ## Object keys
 

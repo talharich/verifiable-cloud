@@ -15,18 +15,23 @@ bucket: vc-blobs                     # MINIO_BUCKET in infra/.env
 db_url: sqlite:///control/vc.db
 mode: hybrid            # hybrid | all_public | all_private
 usd_to_pkr: 278
-# Machine-only USD/hour for the VMs Part 3 actually runs (N2D quota is 0 in asia-south1).
-# Google Cloud Billing Catalog, asia-south1, effective 2026-12-11 (infra/INTEGRATION_ISSUES.md #3).
-# One task occupies one 4-vCPU / 16 GB worker. Not included: external IP (0.0025 Spot / 0.005
-# standard per VM-hour) and the 20 GB balanced disk (about 0.0033 per VM-hour).
+# All-in USD/hour per worker VM that Part 3 actually runs (N2D quota is 0 in asia-south1):
+# machine + external IP + 20 GB balanced disk. Google Cloud Billing Catalog, asia-south1, effective
+# 2026-12-11 (infra/INTEGRATION_ISSUES.md #3). One task occupies one 4-vCPU / 16 GB worker.
 rates_usd_per_hour:
-  private: 0.161        # on-demand e2-standard-4 equivalent (stated assumption: our own machine priced as a GCP VM)
-  confidential: 0.142   # c2d-standard-4 0.1199 + AMD SEV vCPU part 0.0219 (SEV per-GB part not in the catalog)
-  public: 0.0966        # e2-standard-4 Spot
+  private: 0.161        # on-demand e2-standard-4 machine price (stated assumption: our own machine priced as a
+                        # GCP VM; no external IP or cloud disk, so machine only)
+  confidential: 0.150   # c2d-standard-4 0.1199 + AMD SEV vCPU part 0.0219 (SEV per-GB part not in the catalog)
+                        # + external IP 0.005 (standard) + disk 0.0033 = 0.1501
+  public: 0.102         # e2-standard-4 Spot 0.0966 + external IP 0.0025 (Spot) + disk 0.0033 = 0.1024
 # Real vc-worker on the laptop at po2 19: prove+lift 113-137 s per segment, join ~20 s,
 # execute and finalize under 1 s (MORNING_REPORT.md, INTEGRATION_ISSUES.md #13). Leases are 3x these.
 expected_seconds: {execute: 10, prove: 150, join: 25, finalize: 5}
 lease_multiplier: 3
 max_attempts: 3
+# A task nobody holds (popped by a worker that died before its first busy heartbeat, or whose worker
+# came back under the same id without it) is requeued after this long, instead of never / after the
+# full lease (INTEGRATION_ISSUES #14). Must stay above the 15 s heartbeat expiry.
+orphan_grace_s: 20
 saturated_queue_per_worker: 2   # used by place()
 long_public_queue: 20           # used by place()
