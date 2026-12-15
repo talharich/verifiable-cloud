@@ -1,0 +1,101 @@
+mode,job,loops,chunk_po2,pool,step,expected,status,skipped_existing,seconds
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,prove 1,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,prove 2,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 2 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,prove 3,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 0:1,work,ok,False,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 0:1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 2:3,work,ok,False,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 2:3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 0:3,work,ok,False,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,join 0:3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,finalize,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0 after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0 after truncation,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,root join after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,root join again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171643,400,19,private,finalize after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171643,400,19,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 1,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 2,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 2 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 3,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 4,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 4 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 5,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 5 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 6,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 6 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 7,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 7 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:1,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 2:3,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 2:3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 4:5,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 4:5 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 6:7,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 6:7 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:3,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:3 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 4:7,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 4:7 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:7,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,join 0:7 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,finalize,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0 after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0 after truncation,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,root join after flipped byte,work,ok,False,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,root join again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171700,40,16,private,finalize after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171700,40,16,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,prove 1,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,prove 2,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 2 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,join 0:1,work,ok,False,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,join 0:1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,join 0:2,work,ok,False,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,join 0:2 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,finalize,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0 after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0 after truncation,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,root join after flipped byte,work,ok,False,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,root join again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171711,10,16,private,finalize after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171711,10,16,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,prove 1,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,join 0:1,work,ok,False,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,join 0:1 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,finalize,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,finalize again,skip,ok,True,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0 after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0 after truncation,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,prove 0 again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,root join after flipped byte,work,ok,False,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,root join again,skip,ok,True,0.000
+dev,j_idem_dev_20261213-171715,5,16,private,finalize after flipped byte,work,ok,False,0.001
+dev,j_idem_dev_20261213-171715,5,16,private,finalize again,skip,ok,True,0.001

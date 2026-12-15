@@ -9,7 +9,8 @@
 //! 5. wrap the root with the journal into a full Receipt and verify it against the image ID
 //!
 //! Every segment and receipt is round-tripped through bincode bytes, as it would be when sent
-//! between machines. Each step's time and size goes to bench/results/split_merge_steps.csv.
+//! between machines. Each step's time and size goes to split_merge_steps.csv: bench/results/ for real
+//! proofs, worker/results/dev/ in dev mode (fake receipts; integration issue 15).
 
 use anyhow::{Context, Result};
 use std::io::Write;
@@ -27,7 +28,10 @@ struct Csv {
 
 impl Csv {
     fn open(mode: &'static str, loops: u32, po2: u32) -> Result<Self> {
-        let path: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../bench/results/split_merge_steps.csv");
+        let dir = vc_worker::results_dir(mode == "dev");
+        std::fs::create_dir_all(&dir)?;
+        let path: PathBuf = dir.join("split_merge_steps.csv");
+        eprintln!("rows ({mode}) -> {}", path.display());
         let new = !path.exists();
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path)?;
         if new {

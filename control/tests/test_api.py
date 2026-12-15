@@ -78,7 +78,7 @@ def test_cancel_queued_high_job(client):
     out = client.post(f"/jobs/{jid}/cancel", json={"reason": "test"}).json()
     assert out == {"job_id": jid, "status": "cancelled", "removed_from_queue": 1, "changed": True}
     assert infra.r.llen(q) == 0 and not infra.r.exists(f"jobkey:{jid}")
-    assert not os.path.exists(os.path.join(CFG["blob_dir"], "jobs", jid))
+    assert not os.path.exists(os.path.join(CFG["blob_dir"], j["pool"], "jobs", jid))
     st = client.get(f"/jobs/{jid}").json()
     assert st["status"] == "cancelled" and st["error"] == "test" and st["tasks"]["cancelled"] == 1
     assert client.post(f"/jobs/{jid}/cancel").json()["changed"] is False      # already ended
@@ -91,11 +91,11 @@ def test_cancel_running_job_ignores_late_result(client):
     j = submit(client); jid = j["job_id"]
     m = pop(j, "execute")              # a worker took the execute task
     client.post(f"/jobs/{jid}/cancel")
-    infra.put(f"jobs/{jid}/seg/0.bin", b"written after cancel")
+    infra.put(f"{j['pool']}/jobs/{jid}/seg/0.bin", b"written after cancel")
     done(client, m, segments=3, cycles=3 << 19)      # its late result
     assert client.get(f"/jobs/{jid}").json()["status"] == "cancelled"
     assert not any(json.loads(x)["job_id"] == jid for x in infra.r.lrange(f"q:{j['pool']}", 0, -1))  # no proves pushed
-    assert not os.path.exists(os.path.join(CFG["blob_dir"], "jobs", jid))
+    assert not os.path.exists(os.path.join(CFG["blob_dir"], j["pool"], "jobs", jid))
 
 
 def test_cancel_unknown_job_is_404(client):
@@ -113,3 +113,43 @@ def test_event_timestamps(client):
     assert last_ts("e-decided")[0] == 2000.25
     ts, data = last_ts("e-now")
     assert ts >= before and json.loads(data)["data_ts"] == "kept"
+
+
+@pytest.mark.parametrize("sensitivity, pool", [("high", "private"), ("medium", "confidential"), ("low", "public")])
+def test_storage_keys_start_with_the_pool(client, sensitivity, pool):
+    """Contracts addition 12 (issue 16): every key of a job is <pool>/jobs/<job_id>/..., through the whole
+    task graph, and the finished job keeps only its receipt and journal under that prefix."""
+    j = submit(client, sensitivity); jid = j["job_id"]
+    assert j["pool"] == pool
+    prefix = f"{pool}/jobs/{jid}/"
+    assert os.path.exists(os.path.join(CFG["blob_dir"], pool, "jobs", jid, "input.bin"))
+    seen = []
+    def run(kind, **extra):
+        m = pop(j, kind); seen.append(m)
+        assert m["pool"] == pool
+        for k in ("input_key", "segment_key", "left_key", "right_key", "output_key"):
+            assert k not in m or m[k].startswith(prefix), (k, m[k])
+        if kind == "finalize":
+            infra.put(m["output_key"], b"receipt")
+        done(client, m, **extra)
+    run("execute", segments=2, cycles=1 << 20, dev_mode=True)
+    infra.put(f"{prefix}journal.bin", b"journal")             # as the worker would
+    run("prove"); run("prove"); run("join"); run("finalize")
+    assert [m["kind"] for m in seen] == ["execute", "prove", "prove", "join", "finalize"]
+    st = client.get(f"/jobs/{jid}").json()
+    assert st["status"] == "done"
+    assert (st["receipt_key"], st["journal_key"]) == (f"{prefix}receipt.bin", f"{prefix}journal.bin")
+    left = sorted(os.path.relpath(os.path.join(d, f), CFG["blob_dir"]).replace(os.sep, "/")
+                  for d, _, fs in os.walk(CFG["blob_dir"]) for f in fs if jid in d)
+    assert left == [f"{prefix}journal.bin", f"{prefix}receipt.bin"]
+    assert not os.path.exists(os.path.join(CFG["blob_dir"], "jobs", jid))      # nothing at the old path
+
+
+def test_job_prefix_refuses_odd_names():
+    from control import graph
+    from control.db import Job
+    with pytest.raises(ValueError):
+        graph.job_prefix(Job(id="j_1", program="p", sensitivity="low", pool="../private"))
+    with pytest.raises(ValueError):
+        graph.job_prefix(Job(id="j/../x", program="p", sensitivity="low", pool="public"))
+    assert graph.job_prefix(Job(id="j_ab-1", program="p", sensitivity="low", pool="public")) == "public/jobs/j_ab-1/"

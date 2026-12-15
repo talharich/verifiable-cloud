@@ -1,0 +1,12 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797115190.558] vc-worker e2e-dev-worker listening on q:private (dev_mode=true, blobs=local:/home/hp/verifiable-cloud/worker/.blobs/e2e-20261213-033949/blobs, control=http://127.0.0.1:18080)
+[1797115191.563] task t_20261213-033949_1 (execute job j_e2e_fraud_check_dev_20261213-033949 program fraud_check)
+[1797115191.605]   execute: 1 segments, 524288 cycles (380140 user), journal 136 B, encrypted=true
+[1797115191.605]   ok in 0.04s -> jobs/j_e2e_fraud_check_dev_20261213-033949/seg/
+[1797115192.621] task t_20261213-033949_2 (prove job j_e2e_fraud_check_dev_20261213-033949 program fraud_check)
+[1797115192.623]   ok in 0.00s -> jobs/j_e2e_fraud_check_dev_20261213-033949/rcpt/0.bin
+[1797115193.656] task t_20261213-033949_3 (finalize job j_e2e_fraud_check_dev_20261213-033949 program fraud_check)
+[1797115193.657]   finalize: receipt verified against image ID
+[1797115193.657]   ok in 0.00s -> jobs/j_e2e_fraud_check_dev_20261213-033949/receipt.bin
+[1797115195.744] shutdown requested: no task running, stopping heartbeat
+[1797115195.744] vc-worker stopped cleanly

@@ -1,0 +1,11 @@
+[1797114757.449] vc-worker e2e-real-worker listening on q:private (dev_mode=false, blobs=local:/home/hp/verifiable-cloud/worker/.blobs/e2e-20261213-033236/blobs, control=http://127.0.0.1:18080)
+[1797114758.469] task t_20261213-033236_1 (execute job j_e2e_agent_safety_check_real_20261213-033236 program agent_safety_check)
+[1797114758.531]   execute: 1 segments, 262144 cycles (103017 user), journal 392 B, encrypted=true
+[1797114758.531]   ok in 0.06s -> jobs/j_e2e_agent_safety_check_real_20261213-033236/seg/
+[1797114759.526] task t_20261213-033236_2 (prove job j_e2e_agent_safety_check_real_20261213-033236 program agent_safety_check)
+[1797114823.855]   ok in 64.33s -> jobs/j_e2e_agent_safety_check_real_20261213-033236/rcpt/0.bin
+[1797114824.643] task t_20261213-033236_3 (finalize job j_e2e_agent_safety_check_real_20261213-033236 program agent_safety_check)
+[1797114824.658]   finalize: receipt verified against image ID
+[1797114824.659]   ok in 0.02s -> jobs/j_e2e_agent_safety_check_real_20261213-033236/receipt.bin
+[1797114826.697] shutdown requested: no task running, stopping heartbeat
+[1797114826.697] vc-worker stopped cleanly

@@ -5,6 +5,8 @@
 # host at chunk size po2 18, 19 and 20, RUNS (default 3) times each. Raw rows go to
 # bench/results/e5_laptop_preview_runs.csv; medians per po2 to bench/results/e5_laptop_preview.csv.
 # If a po2 runs out of memory (kernel OOM kill), its remaining repeats are skipped and recorded.
+# Always real proofs (RISC0_DEV_MODE is unset below), so every file it writes is in bench/results/ and
+# every row has mode=real (bench/results/ is for real proofs only; dev-mode data goes to worker/results/dev/).
 #
 # Usage: nohup bench/e5_laptop_preview.sh > bench/results/logs/e5_laptop_preview.log 2>&1 &
 set -uo pipefail
@@ -18,7 +20,7 @@ export PATH="$HOME/.risc0/bin:$PATH"; unset RISC0_DEV_MODE
 [[ -x "$HOST" ]] || { echo "build guests/hashloop first" >&2; exit 1; }
 
 echo "== LAPTOP PREVIEW, NOT FINAL E5 | loops=$LOOPS runs=$RUNS po2=${PO2S[*]} | $(date '+%F %T')"
-[[ -f "$STATUS" ]] || echo "label,loops,chunk_po2,run,status,detail" > "$STATUS"
+[[ -f "$STATUS" ]] || echo "mode,label,loops,chunk_po2,run,status,detail" > "$STATUS"
 total=$(( ${#PO2S[@]} * RUNS )); n=0
 for P in "${PO2S[@]}"; do
   for ((r=1; r<=RUNS; r++)); do
@@ -29,15 +31,15 @@ for P in "${PO2S[@]}"; do
     rc=${PIPESTATUS[0]}
     oom_after=$(dmesg 2>/dev/null | grep -c 'Out of memory: Killed process')
     if [[ $rc -eq 0 ]]; then
-      echo "laptop preview not final E5,$LOOPS,$P,$r,ok," >> "$STATUS"
+      echo "real,laptop preview not final E5,$LOOPS,$P,$r,ok," >> "$STATUS"
     elif [[ $oom_after -gt $oom_before ]]; then
       echo "!!! po2=$P repeat $r: out of memory (kernel OOM kill). Skipping the remaining repeats at po2=$P."
-      echo "laptop preview not final E5,$LOOPS,$P,$r,failed,out of memory (kernel OOM kill)" >> "$STATUS"
-      for ((s=r+1; s<=RUNS; s++)); do echo "laptop preview not final E5,$LOOPS,$P,$s,skipped,po2 $P already ran out of memory" >> "$STATUS"; n=$((n+1)); done
+      echo "real,laptop preview not final E5,$LOOPS,$P,$r,failed,out of memory (kernel OOM kill)" >> "$STATUS"
+      for ((s=r+1; s<=RUNS; s++)); do echo "real,laptop preview not final E5,$LOOPS,$P,$s,skipped,po2 $P already ran out of memory" >> "$STATUS"; n=$((n+1)); done
       break
     else
       echo "!!! po2=$P repeat $r failed with exit code $rc"
-      echo "laptop preview not final E5,$LOOPS,$P,$r,failed,exit code $rc" >> "$STATUS"
+      echo "real,laptop preview not final E5,$LOOPS,$P,$r,failed,exit code $rc" >> "$STATUS"
     fi
   done
 done
@@ -51,12 +53,12 @@ for r in rows:
     by.setdefault(r["chunk_po2"], []).append(r)
 cols = ["proof_s", "check_ms", "proof_kb", "peak_ram_mb"]
 with open(out, "w") as f:
-    f.write("label,loops,chunk_po2,runs,chunks,total_cycles,median_proof_s,median_check_ms,median_proof_kb,median_peak_ram_mb,min_proof_s,max_proof_s\n")
+    f.write("mode,label,loops,chunk_po2,runs,chunks,total_cycles,median_proof_s,median_check_ms,median_proof_kb,median_peak_ram_mb,min_proof_s,max_proof_s\n")
     for p in sorted(by, key=int):
         rs = by[p]
         med = {c: statistics.median(float(r[c]) for r in rs) for c in cols}
         ps = [float(r["proof_s"]) for r in rs]
-        f.write(f"laptop preview not final E5,{loops},{p},{len(rs)},{rs[0]['chunks']},{rs[0]['total_cycles']},"
+        f.write(f"real,laptop preview not final E5,{loops},{p},{len(rs)},{rs[0]['chunks']},{rs[0]['total_cycles']},"
                 f"{med['proof_s']:.2f},{med['check_ms']:.2f},{med['proof_kb']:.1f},{med['peak_ram_mb']:.0f},{min(ps):.2f},{max(ps):.2f}\n")
 print(open(out).read())
 PY

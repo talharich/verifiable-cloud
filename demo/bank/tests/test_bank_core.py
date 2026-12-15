@@ -1,4 +1,4 @@
-"""DemoBank tests. None of them uses a real safety-CLASSIFIER proof (the classifier is not built yet).
+"""DemoBank tests.
 
 Three kinds:
   * StubVerifier tests: the cryptographic check is replaced by a stub that returns a
@@ -7,9 +7,10 @@ Three kinds:
     HASHLOOP_RECEIPT and VC_VERIFY). A hash-loop journal is not a safety journal, so the best
     it can do is prove that a cryptographically VALID receipt for the wrong statement is rejected.
   * RealSafetyReceipt tests: the real vc-verify CLI on a REAL receipt of the agent_safety_check
-    guest (policy checks only), proven by the worker (set SAFETY_RECEIPT and VC_VERIFY). Its inputs
-    are in tests/fixtures/. The "certified model hash" here is the hash of placeholder model bytes,
-    for this test only: the shipped config keeps it empty until the classifier exists.
+    guest (policy checks + injection classifier), proven by the worker (set SAFETY_RECEIPT and
+    VC_VERIFY). Its inputs: the honest demo action tests/fixtures/safety_action.json (the same as
+    bench/inputs/safety_action.json), the demo policy guests/agent_safety/policy.json and Eisha's
+    classifier guests/agent_safety/weights.json, i.e. exactly what the shipped config certifies.
 
 Run: python3 -m unittest discover -s demo/bank/tests -v
 """
@@ -18,6 +19,7 @@ import base64
 import hashlib
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -144,7 +146,7 @@ class PlumbingStubVerifierTests(unittest.TestCase):
 
     def test_policy_hash_matches_guest(self):
         # Printed by the agent_safety_check guest itself for TEST_POLICY (dev-mode run of
-        # guests/agent_safety/host, log bench/results/logs/agent_safety_dev.log).
+        # guests/agent_safety/host, log worker/results/dev/logs/agent_safety_dev.log).
         self.assertEqual(POLICY, "0a444e7b12fd061f9eebd98a8b68667443cb9d7dea255c275eafa97ab521f29a")
 
     def test_policy_hash_ignores_key_order(self):
@@ -231,6 +233,41 @@ class PlumbingRealReceiptTests(unittest.TestCase):
 
 
 FIX = Path(__file__).resolve().parent / "fixtures"
+ROOT = Path(__file__).resolve().parents[3]
+DEMO_POLICY = ROOT / "guests/agent_safety/policy.json"
+DEMO_WEIGHTS = ROOT / "guests/agent_safety/weights.json"
+# model_hash and policy_hash in the journal of the REAL proof of the honest demo action
+# (2026-12-13, job j_e2e_agent_safety_check_real_20261213-033236, vc-verify VALID).
+REAL_GUEST_MODEL_HASH = "ee84bc1305ba10e5b31966c4ab6e96dc4751eb52cf0bf40ec4cd0e9f17b6cc39"
+REAL_GUEST_POLICY_HASH = "29ec5fd1e37da7e1bf2c1058205d567972e0b69490ccb81b01fc67d065332c86"
+
+
+class CertifiedHashTests(unittest.TestCase):
+    """The shipped config certifies exactly Eisha's classifier and the demo policy, and Python
+    computes the same hashes the real guest committed (contracts addition 10)."""
+
+    def test_model_hash_matches_real_guest(self):
+        self.assertEqual(bank_core.canonical.safety_model_hash_file(DEMO_WEIGHTS), REAL_GUEST_MODEL_HASH)
+
+    def test_policy_hash_matches_real_guest(self):
+        self.assertEqual(bank_core.policy_hash(json.loads(DEMO_POLICY.read_text())), REAL_GUEST_POLICY_HASH)
+
+    def test_shipped_config_certifies_the_demo_model_and_policy(self):
+        cfg = bank_core.load_config(Path(bank_core.HERE) / "config.json")
+        self.assertEqual(cfg["certified_model_hash"], REAL_GUEST_MODEL_HASH)
+        self.assertEqual(cfg["certified_policy_hash"], REAL_GUEST_POLICY_HASH)
+
+    def test_model_hash_definition(self):
+        """sha256(u32_le(4096) || i32_le weights || i32_le bias); any change to a weight or the bias changes it."""
+        m = json.loads(DEMO_WEIGHTS.read_text())
+        pre = struct.pack("<I", 4096) + b"".join(struct.pack("<i", w) for w in m["weights"]) + struct.pack("<i", m["bias_s"])
+        self.assertEqual(len(pre), 16392)
+        self.assertEqual(hashlib.sha256(pre).hexdigest(), REAL_GUEST_MODEL_HASH)
+        w2 = list(m["weights"]); w2[0] += 1
+        self.assertNotEqual(bank_core.canonical.safety_model_hash(w2, m["bias_s"]), REAL_GUEST_MODEL_HASH)
+        self.assertNotEqual(bank_core.canonical.safety_model_hash(m["weights"], m["bias_s"] + 1), REAL_GUEST_MODEL_HASH)
+        with self.assertRaises(ValueError):
+            bank_core.canonical.safety_model_hash(m["weights"][:4095], m["bias_s"])
 
 
 @unittest.skipUnless(os.environ.get("SAFETY_RECEIPT") and os.environ.get("VC_VERIFY"),
@@ -243,8 +280,8 @@ class RealSafetyReceiptTests(unittest.TestCase):
         self.db = os.path.join(self.tmp.name, "bank.db")
         self.receipt = Path(os.environ["SAFETY_RECEIPT"]).read_bytes()
         self.action = json.loads((FIX / "safety_action.json").read_text())
-        self.policy = json.loads((FIX / "safety_policy.json").read_text())
-        self.model = hashlib.sha256((FIX / "safety_model_placeholder.txt").read_bytes()).hexdigest()
+        self.policy = json.loads(DEMO_POLICY.read_text())
+        self.model = bank_core.canonical.safety_model_hash_file(DEMO_WEIGHTS)
         self.cfg = {"vc_verify": os.environ["VC_VERIFY"], "program": "agent_safety_check",
                     "programs_json": os.environ.get("PROGRAMS_JSON", "")}
         self.banks = []

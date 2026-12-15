@@ -37,7 +37,7 @@ def run(msg):
         data = dec(k, infra.get(msg["input_key"]))
         n = args.segments or (len(data) % 8) + 1
         for i in range(n):
-            infra.put(f"jobs/{msg['job_id']}/seg/{i}.bin", enc(k, data + bytes([i])))
+            infra.put(f"{msg['pool']}/jobs/{msg['job_id']}/seg/{i}.bin", enc(k, data + bytes([i])))   # addition 12
         infra.put(msg["output_key"], b"journal:" + hashlib.sha256(data).digest())
         out = {"segments": n, "cycles": n * 2 ** 19}
     elif kind == "prove":
@@ -47,7 +47,7 @@ def run(msg):
         both = infra.get(msg["left_key"]) + infra.get(msg["right_key"])
         infra.put(msg["output_key"], hashlib.sha256(both).digest())
     elif kind == "finalize":
-        journal = infra.get(f"jobs/{msg['job_id']}/journal.bin")      # same as vc-worker
+        journal = infra.get(f"{msg['pool']}/jobs/{msg['job_id']}/journal.bin")      # same as vc-worker
         infra.put(msg["output_key"], b"RECEIPT" + infra.get(msg["input_key"]) + journal)
     return out
 

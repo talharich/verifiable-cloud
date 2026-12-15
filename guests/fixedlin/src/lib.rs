@@ -2,7 +2,8 @@
 //!
 //! Numbers are Q16.16: a raw `i32` scaled by 2^16, so `1.0 == 65536`.
 //! A model is `score = dot(weights, features) + bias`, and the decision is
-//! `score >= threshold`. Weights, bias and threshold are always passed in (read from guest
+//! `score >= threshold`. `WideLinearModel` instead keeps the exact score at scale 2^32
+//! (`dot_wide + bias_s2 >= 0`), for models exported with the bias at 2^32 (the fraud model). Weights, bias and threshold are always passed in (read from guest
 //! input); nothing is hard-coded here. Real weights will come from Eisha.
 //!
 //! Arithmetic rules (they must be identical on every machine, so they are fixed here):
@@ -65,15 +66,45 @@ pub enum Error {
     LengthMismatch { weights: usize, features: usize },
 }
 
-/// Dot product of two Q16.16 vectors, returned as Q16.16 (saturating).
-pub fn dot(w: &[Fx], x: &[Fx]) -> Result<Fx, Error> {
+/// Exact dot product of two Q16.16 vectors at scale 2^32 (Q16 x Q16): no rounding, no saturation.
+pub fn dot_wide(w: &[Fx], x: &[Fx]) -> Result<i128, Error> {
     if w.len() != x.len() {
         return Err(Error::LengthMismatch { weights: w.len(), features: x.len() });
     }
     // Each product fits in i64 (|i32*i32| < 2^62); i128 makes the sum of any length safe.
-    let acc: i128 = w.iter().zip(x).map(|(a, b)| (a.0 as i64 * b.0 as i64) as i128).sum();
-    let shifted = acc >> FRAC_BITS;
+    Ok(w.iter().zip(x).map(|(a, b)| (a.0 as i64 * b.0 as i64) as i128).sum())
+}
+
+/// Dot product of two Q16.16 vectors, returned as Q16.16 (saturating).
+pub fn dot(w: &[Fx], x: &[Fx]) -> Result<Fx, Error> {
+    let shifted = dot_wide(w, x)? >> FRAC_BITS;
     Ok(Fx(shifted.clamp(i32::MIN as i128, i32::MAX as i128) as i32))
+}
+
+/// A linear model with Q16.16 weights and a bias at scale 2^32 (the scale of `dot_wide`), decided
+/// exactly: `dot_wide(weights, features) + bias_s2 >= 0`. This is the export format of the fraud
+/// model (guests/fraud/weights.json: "fraud if dot(weights, round(x*2^16)) + bias_s2 >= 0"); a bias at
+/// 2^32 does not fit in an Fx and rounding it to Q16 could flip verdicts near the boundary.
+#[derive(Clone, Copy, Debug)]
+pub struct WideLinearModel<'a> {
+    pub weights: &'a [Fx],
+    pub bias_s2: i64,
+}
+
+impl<'a> WideLinearModel<'a> {
+    pub fn new(weights: &'a [Fx], bias_s2: i64) -> Self {
+        Self { weights, bias_s2 }
+    }
+
+    /// Exact score at scale 2^32.
+    pub fn score_s2(&self, features: &[Fx]) -> Result<i128, Error> {
+        Ok(dot_wide(self.weights, features)? + self.bias_s2 as i128)
+    }
+
+    /// True when the exact score is >= 0.
+    pub fn is_positive(&self, features: &[Fx]) -> Result<bool, Error> {
+        Ok(self.score_s2(features)? >= 0)
+    }
 }
 
 /// A linear model whose parameters live in the caller's memory (e.g. read from guest input).
@@ -166,6 +197,23 @@ mod tests {
             dot(&[Fx::ONE], &[Fx::ONE, Fx::ONE]),
             Err(Error::LengthMismatch { weights: 1, features: 2 })
         );
+    }
+
+    #[test]
+    fn wide_model_is_exact_at_the_boundary() {
+        // w = [1.5, -2.0], x = [2.0, 0.25]: dot = 2.5 = 2.5 * 2^32 at scale 2^32, exactly.
+        let w = [Fx(ONE_RAW + HALF), Fx::from_int(-2)];
+        let x = [Fx::from_int(2), Fx(QUARTER)];
+        assert_eq!(dot_wide(&w, &x).unwrap(), 5 << 31);
+        // bias exactly -2.5: score 0 -> positive (>=); one 2^-32 step lower -> not positive.
+        assert!(WideLinearModel::new(&w, -(5 << 31)).is_positive(&x).unwrap());
+        assert!(!WideLinearModel::new(&w, -(5 << 31) - 1).is_positive(&x).unwrap());
+        // 1 raw unit * 1 raw unit = 1 at scale 2^32: kept by dot_wide, floored away by dot.
+        assert_eq!(dot_wide(&[Fx(1)], &[Fx(1)]).unwrap(), 1);
+        assert_eq!(dot(&[Fx(1)], &[Fx(1)]).unwrap(), Fx(0));
+        // no saturation: MAX * MAX twice is far beyond i64.
+        assert_eq!(dot_wide(&[Fx::MAX, Fx::MAX], &[Fx::MAX, Fx::MAX]).unwrap(), 2 * (i32::MAX as i128).pow(2));
+        assert_eq!(WideLinearModel::new(&w, 0).score_s2(&[Fx::ONE]), Err(Error::LengthMismatch { weights: 2, features: 1 }));
     }
 
     #[test]
