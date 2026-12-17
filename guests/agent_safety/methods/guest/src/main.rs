@@ -1,10 +1,11 @@
-//! agent_safety_check guest: POLICY PART ONLY.
+//! agent_safety_check guest: policy checks + prompt-injection classifier.
 //!
 //! Inputs (env::read, in this order; nothing is hard-coded):
 //!   1. action_json: String       the agent's action as JSON text (contract 5 "action")
 //!   2. policy_json: String        the policy as JSON text: {"policy_version", "max_amount_pkr",
 //!                                 "allowed_recipients", "allowed_action_types"}; nothing else allowed
-//!   3. model_bytes: Vec<u8>       classifier parameters (TODO slot below; hashed into model_hash)
+//!   3. weights: Vec<i32>          classifier weights, exactly 4096, scale 2^16 (guests/agent_safety/weights.json)
+//!   4. bias: i32                  classifier bias, scale 2^16 ("bias_s" in weights.json)
 //!
 //! If every check passes, commits the journal
 //!   (action_hash: [u8; 32], model_hash: [u8; 32], policy_hash: [u8; 32], policy_version: u32, verdict: u8 = 1)
@@ -13,10 +14,17 @@
 //! action_hash = sha256(canonical JSON of the action), identical to demo/common/canonical.py.
 //! policy_hash = sha256(canonical JSON of the policy), same function, so the bank can pin the exact
 //! policy contents (not just its version number) as "certified".
+//! model_hash  = sha256(u32_le(4096) || i32_le(w[0..4096]) || i32_le(bias)) (contracts addition 10).
+//!
+//! Classifier (Eisha's model, docs/models.md): the text is action["memo"] (missing = ""); tokens are
+//! the lowercase [a-z]+ runs; score = sum of weights[fnv1a32(token) % 4096] + bias; score >= 0 means
+//! injection, and the guest PANICS, so an injected action never gets a proof. Code shared with the
+//! host and tests: vc_canonical::safety.
 
 use risc0_zkvm::guest::env;
+use risc0_zkvm::sha::{Impl, Sha256};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use vc_canonical::safety;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +50,20 @@ const APPROVE: u8 = 1;
 fn main() {
     let action_json: String = env::read();
     let policy_json: String = env::read();
-    let model_bytes: Vec<u8> = env::read();
+    // weights: Vec<i32> and bias: i32, read straight into the model_hash preimage
+    // [u32 len, i32 w[0..4096], i32 bias] (all little-endian words, which is also exactly how risc0
+    // serde sends a Vec<i32> followed by an i32). Avoids decoding 4096 values one by one and copying
+    // them again to hash them: this is what keeps the guest at one po2-19 segment.
+    let len: u32 = env::read();
+    assert!(len as usize == safety::N_FEATURES, "REJECT: model must have exactly 4096 weights");
+    let mut pre = vec![0u32; safety::N_FEATURES + 2];
+    pre[0] = len;
+    env::read_slice(&mut pre[1..=safety::N_FEATURES]);
+    let bias: i32 = env::read();
+    pre[safety::N_FEATURES + 1] = bias as u32;
+    // SAFETY: i32 and u32 have the same size and alignment; any bit pattern is valid for both.
+    let weights: &[i32] =
+        unsafe { core::slice::from_raw_parts(pre[1..=safety::N_FEATURES].as_ptr() as *const i32, safety::N_FEATURES) };
 
     let action: serde_json::Value = serde_json::from_str(&action_json).expect("REJECT: action is not valid JSON");
     // Floats anywhere make this fail, so they can never be approved.
@@ -71,15 +92,20 @@ fn main() {
     assert!(amount > 0, "REJECT: amount must be positive");
     assert!(amount <= policy.max_amount_pkr, "REJECT: amount is over the policy limit");
 
-    // --- TODO(injection classifier, owner: Eisha) ----------------------------------------
-    // Not built on purpose: the word-hashing / feature step depends on Eisha's choices.
-    // Plan: features = hash_words(action["memo"]) (Eisha's scheme); weights, bias and threshold
-    // decoded from `model_bytes`; then guests/fixedlin LinearModel::exceeds_threshold(features)
-    // and PANIC ("REJECT: possible prompt injection") if it exceeds the threshold.
-    // Until then NO classifier runs: model_hash below only commits to the bytes given.
-    // The DemoBank's certified model hash must stay EMPTY until this is implemented.
-    // --------------------------------------------------------------------------------------
-    let model_hash: [u8; 32] = Sha256::digest(&model_bytes).into();
+    // --- prompt-injection classifier -----------------------------------------------------
+    let memo = match action.get("memo") {
+        None => "",
+        Some(m) => m.as_str().expect("REJECT: action.memo is not a string"),
+    };
+    let score = safety::score(memo, weights, bias).expect("REJECT: model must have exactly 4096 weights");
+    assert!(!safety::is_injection(score), "REJECT: possible prompt injection in memo (score {score} >= 0)");
+
+    // SHA-256 with the zkVM accelerator over the preimage buffer's bytes (riscv32 is little-endian,
+    // so they equal vc_canonical::safety::model_preimage; the host tests check the hashes agree).
+    // SAFETY: viewing initialized u32s as bytes.
+    let pre_bytes: &[u8] = unsafe { core::slice::from_raw_parts(pre.as_ptr() as *const u8, pre.len() * 4) };
+    let digest = Impl::hash_bytes(pre_bytes);
+    let model_hash: [u8; 32] = digest.as_bytes().try_into().unwrap();
 
     env::commit(&SafetyJournal { action_hash, model_hash, policy_hash, policy_version: policy.policy_version, verdict: APPROVE });
 }

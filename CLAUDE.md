@@ -8,7 +8,7 @@ worker/README.md to understand what's already built.
 
 ## Rules
 
-- Work on branch part1-overnight. Only touch my folders: guests/, worker/, demo/, bench/,
+- Work on a part1-* branch off main. Only touch my folders: guests/, worker/, demo/, bench/,
   docs/contracts.md (Additions section only), MORNING_REPORT.md, and CLAUDE.md. Don't touch
   control/, infra/ or dashboard/.
 - Never invent results. Numbers must come from real runs; dev-mode runs are fake proofs and must be

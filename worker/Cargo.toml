@@ -28,9 +28,15 @@ path = "src/bin/vc-imageid.rs"
 name = "vc-crypt"
 path = "src/bin/vc-crypt.rs"
 
+[[bin]]
+name = "vc-blob"
+path = "src/bin/vc-blob.rs"
+
 [dependencies]
 # Pinned to the team version (cargo-risczero 3.1.0). "prove" exposes the segment-level ProverServer API.
 risc0-zkvm = { version = "=3.1.0", features = ["prove"] }
+# Same version risc0-zkvm 3.1.0 already uses (Cargo.lock); only to read a Segment's executor claim (issue 18).
+risc0-circuit-rv32im = { version = "=4.1.0", default-features = false, features = ["execute"] }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -42,6 +48,8 @@ redis = "0.27"
 ureq = { version = "2", features = ["json"] }
 signal-hook = "0.3"
 libc = "0.2"
+# S3/MinIO blob backend (BLOB_BACKEND=s3). Blocking client, no async runtime.
+rust-s3 = { version = "0.39", default-features = false, features = ["sync-native-tls", "fail-on-err"] }
 
 # Proving is unusably slow without optimisation, even in debug builds.
 [profile.dev]

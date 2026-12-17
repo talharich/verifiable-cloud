@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Usage: ./sweep.sh dev|real      (optional: PO2=19 ./sweep.sh real)
+# Rows: real -> bench/results/day1_hashloop.csv; dev (fake proofs) -> worker/results/dev/day1_hashloop.csv
+# (the host picks the file from its mode; bench/results/ is for real proofs only).
 set -u
 MODE="${1:-}"
 if [[ "$MODE" != "dev" && "$MODE" != "real" ]]; then

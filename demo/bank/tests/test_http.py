@@ -33,7 +33,7 @@ class HttpPlumbing(unittest.TestCase):
         return TestClient(app_module.create_app(bank_core.Bank(self.db, model, policy, verifier)))
 
     def test_fail_closed_403_while_not_certified(self):
-        """Shipped config.json has both certified hashes empty: every transfer must be 403."""
+        """Both certified hashes empty (as shipped before the classifier existed): every transfer must be 403."""
         act = action(nonce="http-fc")
         v = StubVerifier(journal_for(act))
         c = self.client(v, model="", policy="")
@@ -46,10 +46,12 @@ class HttpPlumbing(unittest.TestCase):
         bal = {a["id"]: a["balance_pkr"] for a in c.get("/accounts").json()}
         self.assertEqual(bal["ACC-1001"], 250_000)
 
-    def test_shipped_config_is_fail_closed(self):
+    def test_shipped_config_is_no_longer_fail_closed(self):
+        """Since the classifier exists (2026-12-13) the shipped config certifies a model and a policy
+        (values checked in test_bank_core.CertifiedHashTests); fail-closed is tested above with empty hashes."""
         cfg = bank_core.load_config(Path(bank_core.HERE) / "config.json")
-        self.assertEqual(cfg["certified_model_hash"], "")
-        self.assertEqual(cfg["certified_policy_hash"], "")
+        self.assertRegex(cfg["certified_model_hash"], "^[0-9a-f]{64}$")
+        self.assertRegex(cfg["certified_policy_hash"], "^[0-9a-f]{64}$")
 
     def test_no_receipt_403(self):
         r = self.client(StubVerifier()).post("/transfer", json=body(action(), receipt=None))

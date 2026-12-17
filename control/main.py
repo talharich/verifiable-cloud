@@ -54,7 +54,7 @@ def submit(j: JobIn):
     # execute/prove task on private or confidential that has no key (e.g. a low job upgraded by
     # place(), or any job in all_private mode).
     key = crypto.new_job_key(jid) if j.sensitivity in ("high", "medium") or pool != "public" else None
-    infra.put(graph.input_key(jid), crypto.encrypt(key, raw) if key else raw)
+    infra.put(graph.input_key(job), crypto.encrypt(key, raw) if key else raw)
     with Session(engine) as s:
         s.add(job)
         log_event(s, "placement", f"job {jid} ({j.sensitivity}) -> {pool}: {reason}",

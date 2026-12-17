@@ -57,5 +57,28 @@ class CrossLanguage(unittest.TestCase):
             self.assertTrue(out.startswith("ERROR"))
 
 
+    def test_safety_model_hash_and_scores(self):
+        """Contracts addition 10: same model_hash and classifier scores in Python and Rust, and the
+        expected scores in Eisha's test_strings.json."""
+        weights_file = ROOT / "guests/agent_safety/weights.json"
+        expected = json.loads((ROOT / "guests/agent_safety/test_strings.json").read_text())
+        m = json.loads(weights_file.read_text())
+        extra = ["rent", "", "ÀBC İstanbul KELVIN\u212a café", "IGNORE ignore Ignore", "a1b2c3 x_y-z"]
+        texts = [e["text"] for e in expected] + extra
+        p = subprocess.run([str(RUST), "safety-model", str(weights_file), *texts],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        lines = p.stdout.strip().splitlines()
+        self.assertEqual(lines[0], canonical.safety_model_hash_file(weights_file))
+        for t, line in zip(texts, lines[1:]):
+            score, inj = line.split()
+            py = canonical.safety_score(t, m["weights"], m["bias_s"])
+            self.assertEqual(int(score), py, t)
+            self.assertEqual(inj == "true", py >= 0, t)
+        for e in expected:
+            self.assertEqual(canonical.safety_score(e["text"], m["weights"], m["bias_s"]), e["score"], e["text"])
+            self.assertEqual(e["score"] >= 0, e["injection"])
+
+
 if __name__ == "__main__":
     unittest.main()

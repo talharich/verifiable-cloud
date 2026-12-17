@@ -1,0 +1,16 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797114486.651] vc-worker e2e-dev-worker listening on q:private (dev_mode=true, blobs=local:/home/hp/verifiable-cloud/worker/.blobs/e2e-20261213-032805/blobs, control=http://127.0.0.1:18080)
+[1797114487.658] task t_20261213-032805_1 (execute job j_e2e_agent_safety_check_dev_20261213-032805 program agent_safety_check)
+[1797114487.732]   execute: 2 segments, 1048576 cycles, journal 392 B, encrypted=true
+[1797114487.732]   ok in 0.07s -> jobs/j_e2e_agent_safety_check_dev_20261213-032805/seg/
+[1797114488.715] task t_20261213-032805_2 (prove job j_e2e_agent_safety_check_dev_20261213-032805 program agent_safety_check)
+[1797114488.717]   ok in 0.00s -> jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/0.bin
+[1797114488.719] task t_20261213-032805_3 (prove job j_e2e_agent_safety_check_dev_20261213-032805 program agent_safety_check)
+[1797114488.720]   ok in 0.00s -> jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/1.bin
+[1797114488.768] task t_20261213-032805_4 (join job j_e2e_agent_safety_check_dev_20261213-032805 program agent_safety_check)
+[1797114488.768]   ok in 0.00s -> jobs/j_e2e_agent_safety_check_dev_20261213-032805/rcpt/0-1.bin
+[1797114488.795] task t_20261213-032805_5 (finalize job j_e2e_agent_safety_check_dev_20261213-032805 program agent_safety_check)
+[1797114488.795]   finalize: receipt verified against image ID
+[1797114488.795]   ok in 0.00s -> jobs/j_e2e_agent_safety_check_dev_20261213-032805/receipt.bin
+[1797114490.879] shutdown requested: no task running, stopping heartbeat
+[1797114490.879] vc-worker stopped cleanly

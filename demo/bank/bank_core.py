@@ -282,10 +282,13 @@ def bank_from_config(cfg: Optional[dict] = None) -> Bank:
 
 
 if __name__ == "__main__":
-    # Print the hash to put in config.json as "certified_policy_hash":
-    #   python3 demo/bank/bank_core.py policy-hash path/to/policy.json
+    # Print the hashes to put in config.json:
+    #   python3 demo/bank/bank_core.py policy-hash guests/agent_safety/policy.json   -> "certified_policy_hash"
+    #   python3 demo/bank/bank_core.py model-hash guests/agent_safety/weights.json   -> "certified_model_hash"
     if len(sys.argv) == 3 and sys.argv[1] == "policy-hash":
         with open(sys.argv[2], encoding="utf-8") as f:
             print(policy_hash(json.load(f)))
+    elif len(sys.argv) == 3 and sys.argv[1] == "model-hash":
+        print(canonical.safety_model_hash_file(sys.argv[2]))   # docs/contracts.md addition 10
     else:
-        sys.exit("usage: bank_core.py policy-hash <policy.json>")
+        sys.exit("usage: bank_core.py policy-hash <policy.json> | model-hash <weights.json>")

@@ -1,0 +1,58 @@
+[1797164247.143] vc-worker idem-real-worker listening on q:private (dev_mode=false, blobs=local:/home/hp/verifiable-cloud/worker/.blobs/idem-20261213-171726/blobs, control=http://127.0.0.1:18082)
+[1797164248.180] task t_20261213-171726_1 (execute job j_idem_real_20261213-171726 program hash_loop)
+[1797164248.224]   execute: 2 segments, 131072 cycles (28958 user), journal 132 B, encrypted=true
+[1797164248.224]   ok in 0.04s -> private/jobs/j_idem_real_20261213-171726/journal.bin
+[1797164248.404] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164287.619]   ok in 39.21s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin
+[1797164287.763] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164287.779]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164287.779]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin (existing, skipped)
+[1797164288.001] task t_20261213-171726_3 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164326.524]   ok in 38.52s -> private/jobs/j_idem_real_20261213-171726/rcpt/1.bin
+[1797164326.560] task t_20261213-171726_3 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164326.576]   private/jobs/j_idem_real_20261213-171726/rcpt/1.bin already exists and is valid (checked in 0.016s): skipping the work
+[1797164326.576]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/1.bin (existing, skipped)
+[1797164326.802] task t_20261213-171726_4 (join job j_idem_real_20261213-171726 program hash_loop)
+[1797164348.103]   ok in 21.30s -> private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin
+[1797164348.159] task t_20261213-171726_4 (join job j_idem_real_20261213-171726 program hash_loop)
+[1797164348.175]   private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164348.175]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin (existing, skipped)
+[1797164348.397] task t_20261213-171726_5 (finalize job j_idem_real_20261213-171726 program hash_loop)
+[1797164348.412]   finalize: receipt verified against image ID
+[1797164348.412]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/receipt.bin
+[1797164348.633] task t_20261213-171726_5 (finalize job j_idem_real_20261213-171726 program hash_loop)
+[1797164348.648]   private/jobs/j_idem_real_20261213-171726/receipt.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164348.648]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/receipt.bin (existing, skipped)
+[1797164348.895] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164348.903]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin exists but is not valid (receipt does not verify: verification indicates proof is invalid): doing the work again and overwriting it
+[1797164380.892]   ok in 32.00s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin
+[1797164380.949] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164380.964]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164380.964]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin (existing, skipped)
+[1797164381.202] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164381.202]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin exists but is not valid (io error: unexpected end of file): doing the work again and overwriting it
+[1797164413.500]   ok in 32.30s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin
+[1797164413.555] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164413.571]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164413.571]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin (existing, skipped)
+[1797164413.800] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164413.815]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin exists but is not valid (exit code Halted(0) does not fit this segment): doing the work again and overwriting it
+[1797164448.601]   ok in 34.80s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin
+[1797164448.830] task t_20261213-171726_2 (prove job j_idem_real_20261213-171726 program hash_loop)
+[1797164448.847]   private/jobs/j_idem_real_20261213-171726/rcpt/0.bin already exists and is valid (checked in 0.016s): skipping the work
+[1797164448.847]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0.bin (existing, skipped)
+[1797164449.094] task t_20261213-171726_4 (join job j_idem_real_20261213-171726 program hash_loop)
+[1797164449.103]   private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin exists but is not valid (receipt does not verify: verification indicates proof is invalid): doing the work again and overwriting it
+[1797164473.596]   ok in 24.50s -> private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin
+[1797164473.784] task t_20261213-171726_4 (join job j_idem_real_20261213-171726 program hash_loop)
+[1797164473.802]   private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin already exists and is valid (checked in 0.017s): skipping the work
+[1797164473.802]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/rcpt/0-1.bin (existing, skipped)
+[1797164474.049] task t_20261213-171726_5 (finalize job j_idem_real_20261213-171726 program hash_loop)
+[1797164474.058]   private/jobs/j_idem_real_20261213-171726/receipt.bin exists but is not valid (receipt does not verify: verification indicates proof is invalid): doing the work again and overwriting it
+[1797164474.077]   finalize: receipt verified against image ID
+[1797164474.077]   ok in 0.03s -> private/jobs/j_idem_real_20261213-171726/receipt.bin
+[1797164474.286] task t_20261213-171726_5 (finalize job j_idem_real_20261213-171726 program hash_loop)
+[1797164474.302]   private/jobs/j_idem_real_20261213-171726/receipt.bin already exists and is valid (checked in 0.015s): skipping the work
+[1797164474.302]   ok in 0.02s -> private/jobs/j_idem_real_20261213-171726/receipt.bin (existing, skipped)
+[1797164476.335] shutdown requested: no task running, stopping heartbeat
+[1797164476.335] vc-worker stopped cleanly

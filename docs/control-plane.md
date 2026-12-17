@@ -39,10 +39,10 @@ Config: `control/config.yaml`, or the file named by `VC_CONFIG` (compose uses th
 
 | kind | reads | writes |
 | --- | --- | --- |
-| execute | `input_key` | `jobs/<job>/seg/<i>.bin` for i = 0..N-1, and the journal to `output_key` |
+| execute | `input_key` | `<pool>/jobs/<job>/seg/<i>.bin` for i = 0..N-1, and the journal to `output_key` (= `<pool>/jobs/<job>/journal.bin`) |
 | prove | `segment_key` | the receipt to `output_key` |
 | join | `left_key`, `right_key` | the joined receipt to `output_key` |
-| finalize | the root receipt from `input_key`, the journal from `jobs/<job>/journal.bin` (contracts addition 5) | the final receipt to `output_key` |
+| finalize | the root receipt from `input_key`, the journal from `<pool>/jobs/<job>/journal.bin` (contracts additions 5 and 12) | the final receipt to `output_key` |
 
 ## Task result (contract 3), `POST /tasks/{task_id}/done`
 
@@ -61,7 +61,11 @@ The watchdog checks every 5 s. A running task is requeued when its worker's hear
 
 ## Object keys
 
-Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K; the only backend vc-worker has today) or `s3` (the compose MinIO at port 9000, bucket `vc-blobs`, credentials from `infra/.env`). Keys: `jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
+Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K) or `s3` (the compose MinIO at port 9000, bucket `vc-blobs`, credentials from `infra/.env`).
+
+Every key starts with the job's pool (contracts addition 12, integration issue 16): `<pool>/jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`, e.g. `public/jobs/j_12/seg/3.bin`. A job's tasks all run in `job.pool`, so one prefix per job, and a storage user can be limited to its pool's prefix (`vc-blobs/<pool>/*`). The control plane refuses to build keys from a pool that is not private/confidential/public or a job id that is not a plain name. When a job finishes, only `receipt.bin` and `journal.bin` are kept; cancel and failure delete the whole `<pool>/jobs/<job>/` prefix.
+
+Upgrading: jobs started before this layout keep their old `jobs/<job>/...` keys and are not understood by a worker that builds `<pool>/...` keys. Let running jobs finish (or cancel them) before switching the control plane and the workers together. Finished jobs are fine: their receipt and journal keys are stored in the `job` row.
 
 ## For the autoscaler
 

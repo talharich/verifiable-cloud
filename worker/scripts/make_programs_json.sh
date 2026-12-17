@@ -33,4 +33,5 @@ while IFS= read -r elf; do
 done < <(find "$GUESTS" -path '*/target/riscv-guest/*/riscv32im-risc0-zkvm-elf/release/*.bin' -type f | sort)
 printf '\n]\n' >> "$tmp"
 mv "$tmp" "$GUESTS/programs.json"
+chmod 644 "$GUESTS/programs.json"   # mktemp makes it 0600; the image runs as a non-root user
 echo "wrote $GUESTS/programs.json" >&2

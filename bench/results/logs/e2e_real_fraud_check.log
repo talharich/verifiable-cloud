@@ -1,0 +1,40 @@
+== e2e real | program fraud_check | job j_e2e_fraud_check_real_20261213-034236 | loops=n/a po2=default pool=private | blobs /home/hp/verifiable-cloud/worker/.blobs/e2e-20261213-034236/blobs
+   execute ok: 1 segments
+   heartbeat: {"worker_id":"e2e-real-worker","pool":"private","state":"idle","task_id":null}
+   prove ok: 1 segments proven + lifted
+   finalize ok -> jobs/j_e2e_fraud_check_real_20261213-034236/receipt.bin
+   every task result has dev_mode=false
+   vc-verify | VALID
+   vc-verify | program : fraud_check
+   vc-verify | kind    : succinct
+   vc-verify | output  : {"flagged":101,"model_hash":"ad3323f15d729f894922e428360bc15f860f9d1ca8a4bdb2df865bce4d61a949","transactions":498}
+   vc-verify | journal : ad0000003300000023000000f10000005d000000720000009f000000890000004900000022000000e400000028000000360000000b000000c10000005f000000860000000f0000009d0000001c000000a8000000a4000000bd000000b2000000df000000860000005b000000ce0000004d00000061000000a900000049000000f201000065000000
+   segments at rest are encrypted (AES-256-GCM)
+   SIGTERM: worker exited 0, heartbeat key removed
+   execute  t_20261213-034236_1               0.04s  jobs/j_e2e_fraud_check_real_20261213-034236/seg/
+   prove    t_20261213-034236_2             112.31s  jobs/j_e2e_fraud_check_real_20261213-034236/rcpt/0.bin
+   finalize t_20261213-034236_3               0.02s  jobs/j_e2e_fraud_check_real_20261213-034236/receipt.bin
+== E2E PASS (real): 1 segments, wall time 115.1s, receipt 223386 bytes
+	Command being timed: "worker/tests/e2e.sh real 0 default private"
+	User time (seconds): 1246.02
+	System time (seconds): 6.26
+	Percent of CPU this job got: 1058%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:58.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4821556
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 10
+	Minor (reclaiming a frame) page faults: 1678377
+	Voluntary context switches: 13698
+	Involuntary context switches: 17717
+	Swaps: 0
+	File system inputs: 29560
+	File system outputs: 2432
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

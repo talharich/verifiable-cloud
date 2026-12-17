@@ -23,6 +23,11 @@ fn decode(program: &str, journal: &risc0_zkvm::Journal) -> serde_json::Value {
                 "policy_hash": hex::encode(p), "policy_version": pv, "verdict": v, "approve": v == 1}),
             Err(e) => serde_json::json!({"decode_error": e.to_string()}),
         },
+        // Fraud journal (contracts addition 11): (model_hash [u8;32], n_transactions u32, flagged u32)
+        "fraud_check" => match journal.decode::<([u8; 32], u32, u32)>() {
+            Ok((m, n, f)) => serde_json::json!({"model_hash": hex::encode(m), "transactions": n, "flagged": f}),
+            Err(e) => serde_json::json!({"decode_error": e.to_string()}),
+        },
         _ => serde_json::Value::Null,
     }
 }

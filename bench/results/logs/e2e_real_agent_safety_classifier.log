@@ -1,0 +1,40 @@
+== e2e real | program agent_safety_check | job j_e2e_agent_safety_check_real_20261213-033236 | loops=n/a po2=default pool=private | blobs /home/hp/verifiable-cloud/worker/.blobs/e2e-20261213-033236/blobs
+   execute ok: 1 segments
+   heartbeat: {"worker_id":"e2e-real-worker","pool":"private","state":"idle","task_id":null}
+   prove ok: 1 segments proven + lifted
+   finalize ok -> jobs/j_e2e_agent_safety_check_real_20261213-033236/receipt.bin
+   every task result has dev_mode=false
+   vc-verify | VALID
+   vc-verify | program : agent_safety_check
+   vc-verify | kind    : succinct
+   vc-verify | output  : {"action_hash":"4ca4d2529815b28e8ad3867db0fbe40f57e929679c9472db0ae3c11b880740da","approve":true,"model_hash":"ee84bc1305ba10e5b31966c4ab6e96dc4751eb52cf0bf40ec4cd0e9f17b6cc39","policy_hash":"29ec5fd1e37da7e1bf2c1058205d567972e0b69490ccb81b01fc67d065332c86","policy_version":1,"verdict":1}
+   vc-verify | journal : 4c000000a4000000d2000000520000009800000015000000b20000008e0000008a000000d3000000860000007d000000b0000000fb000000e40000000f00000057000000e900000029000000670000009c0000009400000072000000db0000000a000000e3000000c10000001b000000880000000700000040000000da000000ee00000084000000bc0000001300000005000000ba00000010000000e5000000b30000001900000066000000c4000000ab0000006e00000096000000dc0000004700000051000000eb00000052000000cf0000000b000000f40000000e000000c4000000cd0000000e0000009f00000017000000b6000000cc0000003900000029000000ec0000005f000000d1000000e30000007d000000a7000000e1000000bf0000002c0000001000000058000000200000005d000000560000007900000072000000e0000000b60000009400000090000000cc000000b80000001b00000001000000fc00000067000000d000000065000000330000002c000000860000000100000001000000
+   segments at rest are encrypted (AES-256-GCM)
+   SIGTERM: worker exited 0, heartbeat key removed
+   execute  t_20261213-033236_1               0.06s  jobs/j_e2e_agent_safety_check_real_20261213-033236/seg/
+   prove    t_20261213-033236_2              64.33s  jobs/j_e2e_agent_safety_check_real_20261213-033236/rcpt/0.bin
+   finalize t_20261213-033236_3               0.02s  jobs/j_e2e_agent_safety_check_real_20261213-033236/receipt.bin
+== E2E PASS (real): 1 segments, wall time 67.2s, receipt 223642 bytes
+	Command being timed: "worker/tests/e2e.sh real 0 default private"
+	User time (seconds): 706.11
+	System time (seconds): 4.06
+	Percent of CPU this job got: 1009%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:10.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2412016
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1031511
+	Voluntary context switches: 11441
+	Involuntary context switches: 17104
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 2200
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

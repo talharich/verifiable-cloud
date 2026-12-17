@@ -1,0 +1,63 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797164231.920] vc-worker idem-dev-worker listening on q:private (dev_mode=true, blobs=local:/home/hp/verifiable-cloud/worker/.blobs/idem-20261213-171711/blobs, control=http://127.0.0.1:18082)
+[1797164232.958] task t_20261213-171711_1 (execute job j_idem_dev_20261213-171711 program hash_loop)
+[1797164232.998]   execute: 3 segments, 163840 cycles (50958 user), journal 132 B, encrypted=true
+[1797164232.998]   ok in 0.04s -> private/jobs/j_idem_dev_20261213-171711/journal.bin
+[1797164233.179] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.181]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin
+[1797164233.210] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.210]   private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.210]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin (existing, skipped)
+[1797164233.241] task t_20261213-171711_3 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.242]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/1.bin
+[1797164233.274] task t_20261213-171711_3 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.274]   private/jobs/j_idem_dev_20261213-171711/rcpt/1.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.274]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/1.bin (existing, skipped)
+[1797164233.306] task t_20261213-171711_4 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.307]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/2.bin
+[1797164233.336] task t_20261213-171711_4 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.336]   private/jobs/j_idem_dev_20261213-171711/rcpt/2.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.336]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/2.bin (existing, skipped)
+[1797164233.370] task t_20261213-171711_5 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.370]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-1.bin
+[1797164233.402] task t_20261213-171711_5 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.402]   private/jobs/j_idem_dev_20261213-171711/rcpt/0-1.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.402]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-1.bin (existing, skipped)
+[1797164233.436] task t_20261213-171711_6 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.436]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin
+[1797164233.468] task t_20261213-171711_6 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.468]   private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.468]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin (existing, skipped)
+[1797164233.500] task t_20261213-171711_7 (finalize job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.501]   finalize: receipt verified against image ID
+[1797164233.501]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/receipt.bin
+[1797164233.532] task t_20261213-171711_7 (finalize job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.533]   private/jobs/j_idem_dev_20261213-171711/receipt.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.533]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/receipt.bin (existing, skipped)
+[1797164233.589] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.589]   private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin exists but is not valid (not the dev-mode fake receipt): doing the work again and overwriting it
+[1797164233.590]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin
+[1797164233.622] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.622]   private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.622]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin (existing, skipped)
+[1797164233.669] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.669]   private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin exists but is not valid (io error: unexpected end of file): doing the work again and overwriting it
+[1797164233.670]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin
+[1797164233.701] task t_20261213-171711_2 (prove job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.701]   private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.701]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0.bin (existing, skipped)
+[1797164233.753] task t_20261213-171711_6 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.753]   private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin exists but is not valid (not the dev-mode fake receipt): doing the work again and overwriting it
+[1797164233.753]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin
+[1797164233.785] task t_20261213-171711_6 (join job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.785]   private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.785]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/rcpt/0-2.bin (existing, skipped)
+[1797164233.835] task t_20261213-171711_7 (finalize job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.836]   private/jobs/j_idem_dev_20261213-171711/receipt.bin exists but is not valid (receipt does not verify: claim digest does not match the expected digest 4ac81ef65828e9b7c79512fd49260a592ac9affa83eff4fbba9e8324d2fcf466; expected 758c625d5c99894fa8788ad46f59ec3612a8be7f043981d9441b1af4b1b372e9): doing the work again and overwriting it
+[1797164233.836]   finalize: receipt verified against image ID
+[1797164233.836]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/receipt.bin
+[1797164233.866] task t_20261213-171711_7 (finalize job j_idem_dev_20261213-171711 program hash_loop)
+[1797164233.866]   private/jobs/j_idem_dev_20261213-171711/receipt.bin already exists and is valid (checked in 0.000s): skipping the work
+[1797164233.866]   ok in 0.00s -> private/jobs/j_idem_dev_20261213-171711/receipt.bin (existing, skipped)
+[1797164235.954] shutdown requested: no task running, stopping heartbeat
+[1797164235.954] vc-worker stopped cleanly
