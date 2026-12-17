@@ -11,7 +11,7 @@ c=$(docker create "$img")
 trap 'docker rm "$c" >/dev/null' EXIT
 docker cp "$c:/usr/local/bin/vc-verify" "$out/vc-verify"
 docker cp "$c:/opt/vc/guests/programs.json" "$out/programs.json"
-chmod 644 "$out/programs.json"   # 0600 in the image (INTEGRATION_ISSUES #10); readable for compose.programs-fix.yml
+chmod 644 "$out/programs.json"   # readable for the verifier page and bench checks (0644 in images since #10)
 echo "vc-verify + programs.json from $img -> infra/.run/vc/"
 "$out/vc-verify" 2>&1 | head -1 || true
 jq -r '.[] | "  \(.name)  image ID \(.image_id[:16])..."' "$out/programs.json"

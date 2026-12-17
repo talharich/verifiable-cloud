@@ -50,7 +50,8 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # One-shot: creates the bucket, then exits 0.
+  # One-shot: creates the bucket and one MinIO user per pool limited to <bucket>/<pool>/* (#16),
+  # then exits 0. See minio/init.sh.
   minio-init:
     image: cgr.dev/chainguard/minio-client@sha256:968e5d0384070b670a1042207aed7f86eece5fb9e0f7cb5cfa81c9decb6b60e3
     depends_on:
@@ -59,11 +60,12 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+      MINIO_SECRET_PRIVATE: ${MINIO_SECRET_PRIVATE:?set MINIO_SECRET_PRIVATE in infra/.env}
+      MINIO_SECRET_CONFIDENTIAL: ${MINIO_SECRET_CONFIDENTIAL:?set MINIO_SECRET_CONFIDENTIAL in infra/.env}
+      MINIO_SECRET_PUBLIC: ${MINIO_SECRET_PUBLIC:?set MINIO_SECRET_PUBLIC in infra/.env}
       HOME: /tmp
-    entrypoint: ["/usr/bin/bash", "-c"]
-    command:
-      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null &&
-        mc mb --ignore-existing "local/$$MINIO_BUCKET" && echo "bucket $$MINIO_BUCKET ready"
+    volumes: ["./minio/init.sh:/vc/init.sh:ro"]
+    entrypoint: ["/usr/bin/bash", "/vc/init.sh"]
     restart: "no"
 
   # Control API (Part 2, Eisha): control/main.py, run unchanged from the mounted control/ folder.
@@ -105,11 +107,15 @@ services:
       CONTROL_URL: ${CONTROL_URL_FOR_WORKERS:-http://control-api:8000}
       RISC0_DEV_MODE: ${RISC0_DEV_MODE:-0}
       STUB_TASK_SECONDS: ${STUB_TASK_SECONDS:-5}
-      # The real worker's blob store is a local folder (S3 backend is still a TODO in worker/README.md).
-      # The private workers and the control API share one volume, so all see the same blobs.
-      BLOB_DIR: /blobs
+      # Blobs in the compose MinIO (worker/src/blob.rs), as the private pool's MinIO user, which can only
+      # get/put vc-blobs/private/* (#16). BLOB_BACKEND=local (+ the shared volume) is the old fallback; the
+      # control API must use the same backend (make_control_config.py reads BLOB_BACKEND too).
+      BLOB_BACKEND: ${BLOB_BACKEND:-s3}
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+      AWS_ACCESS_KEY_ID: vc-private
+      AWS_SECRET_ACCESS_KEY: ${MINIO_SECRET_PRIVATE:?set MINIO_SECRET_PRIVATE in infra/.env}
+      BLOB_DIR: /blobs
     volumes: ["worker-blobs:/blobs"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:

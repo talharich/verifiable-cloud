@@ -26,7 +26,7 @@ check_cap() {  # check_cap EXTRA_CONF_VMS
 cost_note() { echo "This runs $1 x $CONF_MACHINE Confidential VM(s): roughly \$$(awk "BEGIN{printf \"%.2f\", $1*${EST_CONF_USD_PER_HOUR:-0.16}}")/hour (estimate) while running."; }
 
 cmd_up() {
-  require WORKER_IMAGE LAPTOP_TS_IP REDIS_PASSWORD_CONFIDENTIAL TS_AUTHKEY
+  require WORKER_IMAGE LAPTOP_TS_IP REDIS_PASSWORD_CONFIDENTIAL MINIO_SECRET_CONFIDENTIAL TS_AUTHKEY
   gc compute firewall-rules describe vc-tailscale-udp --format="value(name)" >/dev/null 2>&1 \
     || echo "WARNING: firewall rule vc-tailscale-udp missing (infra/gcp/firewall.sh up): Tailscale may relay via DERP" >&2
   local have todo=() n

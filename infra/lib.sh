@@ -74,15 +74,17 @@ wait_until() {
 
 # Metadata shared by all VM startup scripts. Secrets go in instance metadata (visible to project
 # members with compute access; fine for this student project, see infra/README.md).
-# Each VM gets only its own pool's Redis user (INTEGRATION_ISSUES #17), never REDIS_PASSWORD.
+# Each VM gets only its own pool's Redis user (INTEGRATION_ISSUES #17), never REDIS_PASSWORD, and only its
+# own pool's MinIO user (#16: get/put on <bucket>/<pool>/* only), never MINIO_ROOT_*.
 vm_metadata() {  # vm_metadata POOL
-  local v pw="REDIS_PASSWORD_${1^^}"
-  [[ -n "${!pw:-}" ]] || { echo "$pw is not set in infra/.env" >&2; exit 1; }
-  for v in WORKER_IMAGE LAPTOP_TS_IP "$pw" TS_AUTHKEY GHCR_READ_TOKEN; do
+  local v pw="REDIS_PASSWORD_${1^^}" s3="MINIO_SECRET_${1^^}"
+  for v in "$pw" "$s3"; do [[ -n "${!v:-}" ]] || { echo "$v is not set in infra/.env" >&2; exit 1; }; done
+  for v in WORKER_IMAGE LAPTOP_TS_IP "$pw" "$s3" MINIO_BUCKET TS_AUTHKEY GHCR_READ_TOKEN; do
     [[ "${!v:-}" != *,* ]] || { echo "$v must not contain a comma (gcloud --metadata splits on commas)" >&2; exit 1; }
   done
   local m="vc-pool=$1,vc-worker-image=${WORKER_IMAGE},vc-laptop-ip=${LAPTOP_TS_IP}"
   m+=",vc-redis-user=vc-$1,vc-redis-password=${!pw},ts-authkey=${TS_AUTHKEY}"
+  m+=",vc-s3-bucket=${MINIO_BUCKET:-vc-blobs},vc-s3-access-key=vc-$1,vc-s3-secret-key=${!s3}"
   m+=",vc-stub-task-seconds=${STUB_TASK_SECONDS:-5}"
   [[ -n "${GHCR_READ_TOKEN:-}" ]] && m+=",vc-ghcr-user=${GHCR_USER},vc-ghcr-token=${GHCR_READ_TOKEN}"
   echo "$m"

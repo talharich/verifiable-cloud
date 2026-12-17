@@ -144,6 +144,25 @@ from its own `q:<pool>` and write `worker:` / `processing:` keys whose id starts
 (`private-`, `vc-conf-`, `vc-public-`). Each VM gets only its pool's user in metadata. Proof:
 `results/redis_acl_check_stub.log`.
 
+### MinIO: one user per pool (#16)
+
+Blob keys are `<pool>/jobs/<job_id>/...` (contracts addition 12). `minio/init.sh` (the compose `minio-init`
+step) creates the bucket and the users `vc-private`, `vc-confidential` and `vc-public` (access key = user name,
+secret `MINIO_SECRET_<POOL>` in `.env`). Each one may only GetObject/PutObject on `vc-blobs/<pool>/*`: no
+list, no delete, no other pool, no pool-less `jobs/...`. The control API is the only root user (laptop only).
+Workers read `BLOB_BACKEND=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
+(`worker/src/blob.rs`):
+- compose private workers: `http://minio:9000`, user `vc-private` (`BLOB_BACKEND` in `.env`, default s3;
+  `make_control_config.py` gives the control API the same backend);
+- VMs: `gcp/startup.sh` reads `vc-s3-*` from instance metadata (`lib.sh vm_metadata`: only that pool's
+  user), writes them with the Redis URL to `/run/vc-worker.env` (tmpfs, root, 0600) and starts the worker with
+  `--env-file`, `BLOB_BACKEND=s3`, `S3_ENDPOINT=http://<LAPTOP_TS_IP>:9000`.
+
+Who can read a VM's MinIO secret: project members who can view the instance (metadata), any process on that
+VM (the metadata server needs no credentials), root on the VM (`/run/vc-worker.env`, `docker inspect`), and
+the worker itself (its environment). It is never on a command line or in the serial log. Check:
+`minio/access_check.sh` (`results/minio_access_check.log`).
+
 ### Serial logs of every VM in a pool
 
 `gcp/serial_watch_pool.sh vc-public- results/<name>_serial` starts `gcp/serial_watch.sh` for each new VM
@@ -169,4 +188,6 @@ gcloud billing budgets create --billing-account="${BA#billingAccounts/}" \
 
 `0.3334 x 15 = 5.00 USD`; the period is the calendar month. A budget only sends email: it never stops
 anything.
+Already in place (checked 2026-12-18): budget "verifiable-cloud 5 and 15 USD" (15 USD, thresholds 0.3333
+and 1.0, credits excluded, this project only). Running the command again only makes a duplicate.
 

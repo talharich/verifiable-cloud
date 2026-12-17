@@ -7,25 +7,26 @@ nothing here blocks the local private-pool demo unless it says so.
 
 | # | Owner | Severity | Short | Status (checked 2026-12-18) |
 |---|---|---|---|---|
-| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | **merged on main** (PR #4, 49a6d7b, 2026-12-15); not yet run by Part 3: VMs/compose still get only `S3_ENDPOINT`, need `BLOB_BACKEND=s3` + `S3_BUCKET` + keys (Part 3 to do) |
-| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | open: guest lock files on main (PR #4); one shared worker image not built yet (Part 3's pushed image cbdb9ab17a7c predates PR #4) |
+| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | **fixed** (main via PR #4; checked 2026-12-18, image d6dbc79b2fb0, DEV MODE): workers upload/download through MinIO with `BLOB_BACKEND=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (opt. `S3_REGION`, `AWS_SESSION_TOKEN`); 5 jobs on all 3 pools done, 0 AccessDenied. Part 3 now passes these to compose workers and VMs (`results/e2e_dev_pools_20261218.log`) |
+| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | **partly**: guest locks on main and ONE shared image built and pushed (`vc-worker:d6dbc79b2fb0` = main's worker/guests). But IDs still differ per machine (hash_loop: this image 32b35ca5, main's programs.json d6bca1e6, Part 1's laptop d6bca1e6, our 2026-12-12 image 41cb6c1c), so the image's programs.json is the one to use: see #20 |
 | 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) | **fixed** (main 69ce475, checked 2026-12-13 13:45): all-in public 0.102, confidential 0.150; private 0.161 machine only (her stated choice) |
-| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **merged on main** (control 12acb23, worker 66b2f28 via PR #4); worker side not yet run by Part 3 (image not rebuilt) |
+| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **fixed** (main): vc-worker sends `dev_mode`; 2026-12-18 DEV MODE run: 33 of 33 tasks and all 5 jobs recorded `dev_mode` true (the `false` case only in Part 1's real runs, not re-run here) |
 | 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` | **fixed 2026-12-13** (main 12acb23): MinIO + `vc-blobs` |
 | 6 | Eisha | minor | `api_url` / docs say port 8001; laptop compose and VM firewall use 8000 | **fixed 2026-12-13** (main 12acb23) |
 | 7 | Eisha | minor | no Dockerfile / requirements file in control/ | **fixed 2026-12-13** (main 12acb23) |
-| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) | **merged on main** (4b94605 via PR #4, BLMOVE into `processing:<id>`; the #17 ACL allows it, checked 2026-12-18); not yet run by Part 3 (image not rebuilt) |
-| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet | **merged on main** (PR #4); not checked by Part 3 |
-| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | **merged on main** (9e01916 via PR #4); image not rebuilt yet |
+| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) | **fixed** (main): `processing:<id>` lists seen in use for all 3 local workers (private, vc-conf-local1, vc-public-local1) during the 2026-12-18 run; the #17 ACL allows BLMOVE/LMOVE/LREM |
+| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet | **fixed** (main): guests `fraud_check` and `agent_safety_check` (classifier) are in the image; DEV MODE 2026-12-18: fraud_check 498 transactions, flagged 101 (= expected); agent_safety_check honest rent transfer `approve: true` |
+| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | **fixed** (main): in image d6dbc79b2fb0 `/opt/vc/guests/programs.json` is root 0644, read by the default user uid 10001 with no override; `infra/compose.programs-fix.yml` deleted 2026-12-18 |
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand | **fixed 2026-12-13** (main 12acb23) |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time | **fixed 2026-12-13** (main 12acb23) |
-| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | open: not addressed (main has the Part 1 real number: safety check 67.2 s wall, 1 segment) |
+| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | **partly**: no speed-up; Part 1 reworded the demo line to "about a minute" (67.2 s wall, real, 1 segment, their laptop). Not re-measured by Part 3 |
 | 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | **fixed** (main 69ce475; re-tested 2026-12-18 on main 49a6d7b, stub, `results/lease_check_stub_20261218.log`): kill 2 s after taking -> requeued +15.6 s, done +45.7 s by another worker; restart same id -> requeued +25.2 s (was 450 s). Part 1 BLMOVE now on main too |
-| 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | **fixed on main** (fec8ed5 via PR #4); 2026-12-18 `check_results.py` on merged part3-infra: 8 CSVs, 0 failing |
-| 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | **both halves merged on main** (worker e06a596, control a40a504 via PR #4, 2026-12-15); 2026-12-18 stub job `j_1bfa93ee` stored `private/jobs/j_1bfa93ee/input.bin`. Part 3 still to do: per-pool MinIO users on `vc-blobs/<pool>/*` + pass them to VMs |
+| 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | **fixed** (main fec8ed5); 2026-12-18 `check_results.py` on merged part3-infra: 8 CSVs, 0 failing |
+| 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | **fixed** (both halves on main via PR #4; Part 3 per-pool MinIO users 2026-12-18): `minio/init.sh` makes `vc-private`/`vc-confidential`/`vc-public`, each GetObject/PutObject on `vc-blobs/<pool>/*` only (`results/minio_access_check.log`: own prefix ok; other pools, pool-less `jobs/`, list, delete, admin all DENIED); every VM / compose worker gets only its pool's key |
 | 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM got the one Redis password; task messages carry `enc_key_b64`, so a public VM could read private/confidential job keys | **fixed by Part 3** 2026-12-13 (local stub proof); Part 1 confirmed (b41a7fe, now on main); re-checked 2026-12-18 after the merge: vc-public NOPERM on q:private / q:confidential / foreign heartbeat, own pool works (`results/redis_acl_recheck_20261218.log`) |
-| 18 | Part 1 | duplicate work | BLMOVE restart + watchdog requeue can run the same task twice | **merged on main** (be582c7 via PR #4); not yet run by Part 3 |
+| 18 | Part 1 | duplicate work | BLMOVE restart + watchdog requeue can run the same task twice | **fixed** (main be582c7): Part 1's real-proof evidence (`bench/results/idempotent_tasks.csv`); 2026-12-18 DEV MODE: a finished finalize pushed again was skipped (`existing, skipped`), control answered 200, job stayed done |
 | 19 | Eisha | **stuck job** | an execute result `ok` with `segments` null: task marked done, then HTTP 500 (`graph.py` 113 `range(None)`); job stays `running` forever, nothing queued, watchdog never sees it | **open, not fixed on main** (re-checked 2026-12-18 on 49a6d7b: stub job `j_1bfa93ee`, HTTP 500 at `graph.py` line 122 `range(None)`, job `running` with nothing queued until cancelled). Nothing for it on any pushed branch; if Eisha has a fix it is not pushed |
+| 20 | Part 1 | **receipts won't verify** | committed `guests/programs.json` is stale: agent_safety_check 9343addf (old guest), no fraud_check, hash_loop d6bca1e6; the pushed image (`vc-worker:d6dbc79b2fb0`) proves with agent_safety_check d961ff4b, fraud_check 0b48e365, hash_loop 32b35ca5 | open (filed 2026-12-18): Part 1 to commit the image's copy (`infra/extract_verifier.sh` puts it in `infra/.run/vc/programs.json`) so DemoBank and anyone verifying use the IDs the workers prove with. Part 3 did not edit guests/ |
 
 ## Status check, 2026-12-13 (Part 3)
 
@@ -141,6 +142,31 @@ Checked on the merged tree (local compose, STUB worker image = plumbing only, no
   half: PASS). The job then hit #19 (HTTP 500, `graph.py` line 122): **#19 still open**; job cancelled.
 - #17 after the merge (`results/redis_acl_recheck_20261218.log`): still holds.
 - Cloud: after the login, no VMs, MIGs, disks or addresses in the project.
+
+### Re-check, 2026-12-18 later (Part 3): Part 1's fixes (PR #4), one shared image, per-pool MinIO users
+
+**Image:** `infra/build_worker.sh` (CARGO_BUILD_JOBS=2) from part3-infra `d6dbc79b2fb0` (worker/ and guests/
+byte-identical to main `49a6d7b`): 43.6 min (cargo step 2603 s), exit 0, peak 4.6 GB used of 9 GiB
+(`free`, every 5 s; no swap). Pushed as `ghcr.io/abdurrafay2006/vc-worker:d6dbc79b2fb0` and `:latest`
+(digest `sha256:c4651d21…`); anonymous pull works (no credentials: `docker pull` ok, manifest HTTP 200).
+`infra/.env` `WORKER_IMAGE` = the sha tag. Program image IDs (from the image's programs.json, also printed by
+the build): agent_safety_check `d961ff4bf4b24570…`, fraud_check `0b48e36557b207c0…`, hash_loop
+`32b35ca5aa7b7de2…`. None match `guests/programs.json` on main (#20).
+
+**Part 1 issues:** table above (#1, 2, 4, 8, 9, 10, 13, 15, 18). Evidence: `results/e2e_dev_pools_20261218.log`
+(DEV MODE = FAKE proofs, logic only: 5 jobs, private x3 high, confidential medium, public low, all done
+in about 1 s; receipts VALID only under RISC0_DEV_MODE; outputs decoded).
+
+**`bench/make_inputs.py` (Part 1's change, Part 3's folder), reviewed:** matches both guests' `env::read`
+order and types: safety = (String action, String policy, Vec<i32> weights [4096], i32 bias), fraud =
+(Vec<i32> weights [29], i64 bias_s2 low word first, Vec<i32> n x 29). It checks sizes and i32 range before
+packing. A scratch run gives fraud_check.bin 57,900 B (= 4 + 29x4 + 8 + 4 + 498x29x4), and the guest flagged
+101 of 498 (= rows with `fixed` = 1 in test_transactions.json). No change needed. Small notes: it writes
+`bench/inputs/` relative to the current folder (run it from the repo root, as its docstring says); 
+`hash_loop.bin` is still 100 loops by default (1 segment).
+
+**#16 per-pool MinIO users (Part 3):** see the #16 row and README "MinIO: one user per pool". The control API
+moved from the shared `/blobs` volume to MinIO as root (`BLOB_BACKEND=s3`, default, in `.env`).
 
 ---
 
@@ -261,7 +287,7 @@ Checked on the merged tree (local compose, STUB worker image = plumbing only, no
   place, so the file keeps 0600. In the image it's owned by root, and `vc-worker` runs as
   `USER worker` (uid 10001). On a dev laptop the same user builds and runs it, so it never showed.
   Same on every pool (laptop compose and VMs).
-- **Part 3 workaround (laptop only):** `infra/compose.programs-fix.yml` bind-mounts the copy that
+- **Part 3 workaround (laptop only, REMOVED 2026-12-18: not needed since image d6dbc79b2fb0):** `infra/compose.programs-fix.yml` bind-mounts the copy that
   `infra/extract_verifier.sh` pulled out of the same image (byte-identical, checked with `cmp`, same
   image IDs), made world-readable. Use
   `docker compose -f docker-compose.yml -f compose.programs-fix.yml up -d`. VMs don't have it.

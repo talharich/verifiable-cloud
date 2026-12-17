@@ -2,7 +2,10 @@
 # VM startup script for the public and confidential pools (runs as root on every boot).
 # Reads its settings from instance metadata (set by public_pool.sh / confidential_pool.sh):
 #   vc-pool, vc-worker-image, vc-laptop-ip, vc-redis-user + vc-redis-password (this pool only), ts-authkey,
+#   vc-s3-bucket + vc-s3-access-key + vc-s3-secret-key (this pool's MinIO user: <bucket>/<pool>/* only, #16),
 #   vc-stub-task-seconds, optional vc-ghcr-user + vc-ghcr-token.
+# The worker's secrets reach the container through /run/vc-worker.env (tmpfs, root 0600, rewritten every boot)
+# and --env-file, so they are not on any command line (ps) on the VM.
 # Progress lines start with "vc-startup:" (see them with get-serial-port-output). Secrets are never echoed.
 # The worker container uses --restart on-failure, NOT unless-stopped/always: Docker then restarts a
 # crashed worker but never starts the old container by itself at boot. (With unless-stopped, a restarted
@@ -67,12 +70,18 @@ log "image pulled"
 
 docker rm -f vc-worker >/dev/null 2>&1 || true
 mkdir -p /var/lib/vc-blobs && chown 10001 /var/lib/vc-blobs   # both images run as uid 10001
+umask 077
+{ echo "REDIS_URL=redis://$(attr vc-redis-user):$(attr vc-redis-password)@$LAPTOP:6379/0"
+  echo "AWS_ACCESS_KEY_ID=$(attr vc-s3-access-key)"
+  echo "AWS_SECRET_ACCESS_KEY=$(attr vc-s3-secret-key)"
+} >/run/vc-worker.env
+umask 022
 docker run -d --name vc-worker --restart on-failure --network host --stop-timeout 25 \
-  -e REDIS_URL="redis://$(attr vc-redis-user):$(attr vc-redis-password)@$LAPTOP:6379/0" \
+  --env-file /run/vc-worker.env \
   -e CONTROL_URL="http://$LAPTOP:8000" \
   -e STUB_TASK_SECONDS="$(attr vc-stub-task-seconds 2>/dev/null || echo 5)" \
-  -e BLOB_DIR=/blobs -e S3_ENDPOINT="http://$LAPTOP:9000" \
-  -v /var/lib/vc-blobs:/blobs \
+  -e BLOB_BACKEND=s3 -e S3_ENDPOINT="http://$LAPTOP:9000" -e S3_BUCKET="$(attr vc-s3-bucket)" \
+  -e BLOB_DIR=/blobs -v /var/lib/vc-blobs:/blobs \
   "$IMAGE" --pool "$POOL" --id "$NAME" >/dev/null \
   && log "worker started (pool=$POOL id=$NAME, restart=on-failure)" || log "ERROR: docker run failed"
 
