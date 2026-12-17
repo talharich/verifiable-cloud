@@ -155,3 +155,18 @@ of the pool (free, read-only); stop it with the pid in `results/<name>_serial.po
 them even if the laptop is gone. The public MIG can't have this (GCP refuses MIGs of Spot VMs with a run
 limit or DELETE action); it relies on `kill_switch.sh` and a billing budget alert at $5 and $15.
 
+Budget alert (free; emails the billing account's admins; counts spend before free-trial credits; the
+billing account is in USD and `billingbudgets.googleapis.com` is already enabled, checked 2026-12-18):
+
+```bash
+source infra/lib.sh; load_env
+BA=$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingAccountName)')
+gcloud billing budgets create --billing-account="${BA#billingAccounts/}" \
+  --display-name="vc-cloud 5/15 USD" --budget-amount=15USD \
+  --threshold-rule=percent=0.3334 --threshold-rule=percent=1.0 \
+  --credit-types-treatment=exclude-all-credits --filter-projects="projects/$PROJECT_ID"
+```
+
+`0.3334 x 15 = 5.00 USD`; the period is the calendar month. A budget only sends email: it never stops
+anything.
+

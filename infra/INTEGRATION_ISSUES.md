@@ -5,25 +5,27 @@ nothing newer pushed). Part 3 did not edit control/, worker/, guests/ or demo/. 
 what Part 3 expects and the smallest fix suggested. Workarounds on Part 3's side are noted, so
 nothing here blocks the local private-pool demo unless it says so.
 
-| # | Owner | Severity | Short | Status (checked 2026-12-13) |
+| # | Owner | Severity | Short | Status (checked 2026-12-18) |
 |---|---|---|---|---|
-| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | open: fixed on branch `part1-integration-fixes` (be811f4), not on main |
-| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | open: lock files committed on the Part 1 branch (4e7db44); one shared image not built yet |
+| 1 | Part 1 | **blocks cloud pools** | vc-worker has no S3/MinIO blob backend | **merged on main** (PR #4, 49a6d7b, 2026-12-15); not yet run by Part 3: VMs/compose still get only `S3_ENDPOINT`, need `BLOB_BACKEND=s3` + `S3_BUCKET` + keys (Part 3 to do) |
+| 2 | Part 1 | **blocks verification across machines** | image IDs not reproducible (guest `Cargo.lock` not committed); fix: build the worker image once, push, everyone pulls it | open: guest lock files on main (PR #4); one shared worker image not built yet (Part 3's pushed image cbdb9ab17a7c predates PR #4) |
 | 3 | Eisha | wrong cost numbers | hourly rates are for n2d machines we can't run (N2D quota 0) | **fixed** (main 69ce475, checked 2026-12-13 13:45): all-in public 0.102, confidential 0.150; private 0.161 machine only (her stated choice) |
-| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **partly**: control side fixed on main (12acb23); worker side only on the Part 1 branch (66b2f28) |
+| 4 | Part 1 + Eisha | labelling | nothing records whether a task/job ran in dev mode (fake proofs) | **merged on main** (control 12acb23, worker 66b2f28 via PR #4); worker side not yet run by Part 3 (image not rebuilt) |
 | 5 | Eisha + Part 3 | config drift | storage defaults differ: SeaweedFS + `vc-jobs` vs compose MinIO + `vc-blobs` | **fixed 2026-12-13** (main 12acb23): MinIO + `vc-blobs` |
 | 6 | Eisha | minor | `api_url` / docs say port 8001; laptop compose and VM firewall use 8000 | **fixed 2026-12-13** (main 12acb23) |
 | 7 | Eisha | minor | no Dockerfile / requirements file in control/ | **fixed 2026-12-13** (main 12acb23) |
-| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) | open: fixed on the Part 1 branch (4b94605, BLMOVE), not on main |
-| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet | open: done on the Part 1 branch (5874ee9, c767074, 18d1a65), not on main |
-| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | open: fixed on the Part 1 branch (9e01916), not on main; image not rebuilt |
+| 8 | Part 1 | minor | worker marks itself busy only after popping a task (known limit, in Eisha's doc) | **merged on main** (4b94605 via PR #4, BLMOVE into `processing:<id>`; the #17 ACL allows it, checked 2026-12-18); not yet run by Part 3 (image not rebuilt) |
+| 9 | Part 1 | demo scope | no `fraud_check` guest; injection classifier not in `agent_safety_check` yet | **merged on main** (PR #4); not checked by Part 3 |
+| 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | **merged on main** (9e01916 via PR #4); image not rebuilt yet |
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand | **fixed 2026-12-13** (main 12acb23) |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time | **fixed 2026-12-13** (main 12acb23) |
-| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | open: not addressed; new real number on the Part 1 branch: safety check 67.2 s wall (1 segment) |
-| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | **fixed, Part 2 side** (main 69ce475, stub-tested 2026-12-13): requeued in 15-26 s (was never / 450 s); Part 1 BLMOVE on branch only |
-| 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | open: `bench/check_results.py` fails on 5 files (2026-12-13) |
-| 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | open (filed 2026-12-13) |
-| 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM got the one Redis password; task messages carry `enc_key_b64`, so a public VM could read private/confidential job keys | **fixed by Part 3** 2026-12-13 (local stub proof); Part 1 to confirm branch commands |
+| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | open: not addressed (main has the Part 1 real number: safety check 67.2 s wall, 1 segment) |
+| 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | **fixed** (main 69ce475; re-tested 2026-12-18 on main 49a6d7b, stub, `results/lease_check_stub_20261218.log`): kill 2 s after taking -> requeued +15.6 s, done +45.7 s by another worker; restart same id -> requeued +25.2 s (was 450 s). Part 1 BLMOVE now on main too |
+| 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | **fixed on main** (fec8ed5 via PR #4); 2026-12-18 `check_results.py` on merged part3-infra: 8 CSVs, 0 failing |
+| 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | **both halves merged on main** (worker e06a596, control a40a504 via PR #4, 2026-12-15); 2026-12-18 stub job `j_1bfa93ee` stored `private/jobs/j_1bfa93ee/input.bin`. Part 3 still to do: per-pool MinIO users on `vc-blobs/<pool>/*` + pass them to VMs |
+| 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM got the one Redis password; task messages carry `enc_key_b64`, so a public VM could read private/confidential job keys | **fixed by Part 3** 2026-12-13 (local stub proof); Part 1 confirmed (b41a7fe, now on main); re-checked 2026-12-18 after the merge: vc-public NOPERM on q:private / q:confidential / foreign heartbeat, own pool works (`results/redis_acl_recheck_20261218.log`) |
+| 18 | Part 1 | duplicate work | BLMOVE restart + watchdog requeue can run the same task twice | **merged on main** (be582c7 via PR #4); not yet run by Part 3 |
+| 19 | Eisha | **stuck job** | an execute result `ok` with `segments` null: task marked done, then HTTP 500 (`graph.py` 113 `range(None)`); job stays `running` forever, nothing queued, watchdog never sees it | **open, not fixed on main** (re-checked 2026-12-18 on 49a6d7b: stub job `j_1bfa93ee`, HTTP 500 at `graph.py` line 122 `range(None)`, job `running` with nothing queued until cancelled). Nothing for it on any pushed branch; if Eisha has a fix it is not pushed |
 
 ## Status check, 2026-12-13 (Part 3)
 
@@ -85,6 +87,60 @@ Verified on part3-infra + main (local compose, stub worker, control-api built fr
   under the same id re-pushes its `processing:<id>` task while the watchdog also requeues it, so the task
   can run twice. Her docstring accepts that (idempotent tasks, first result wins); `processing:*` lists of
   workers that never come back are not cleaned up by anyone.
+
+### Re-check, 2026-12-14 (Part 3)
+
+`git fetch --all`: `origin/main` unchanged since `cca47f0` (already in part3-infra). New: 8 commits on
+`origin/part1-integration-fixes` (issues 15-18 by Part 1, and `a40a504` = Eisha's #16 control-plane half,
+pushed onto that branch) and a new branch `origin/part1-demo-agent` (demo agent). Neither is merged or built
+here (#2: one image, after it is on main).
+
+Eisha's fixes on main, re-checked on part3-infra (local compose, STUB worker, control-api from her pinned
+`control/requirements.txt`):
+- her 25 tests: `25 passed` (pytest 9.2.0 in the control-api image, compose Redis db 15);
+- #6: `GET :8000/metrics` 200. #3: running API loads `{'private': 0.161, 'confidential': 0.15, 'public': 0.102}`.
+  #5: running API: MinIO `http://minio:9000`, bucket `vc-blobs`, `blob_backend: local` (s3 waits for #1).
+- #11: low job `j_e8a45260`: q:public 1 -> cancel HTTP 200 `removed_from_queue: 1` -> q:public 0, `cancelled`;
+  again `changed: false`; unknown job 404. #12: event posted with `ts` = now - 3600 is stored 3601 s in the past.
+- #4 control side: a worker that leaves `dev_mode` out gives `dev_mode: null` (high stub job `j_c1cdb174`).
+- #14: `test_leases.py` in the 25 above; live stub evidence of 2026-12-13 stands (control code unchanged).
+- my 19 autoscaler tests OK. No Part 3 workaround left for these; the dashboard still reads `decided_at`
+  only for events stored before the #12 fix.
+- **New #19:** that stub job's execute report got HTTP 500 (`TypeError: 'NoneType' object cannot be interpreted
+  as an integer`, `graph.py` line 113); the task stayed done and the job `running` with nothing queued until
+  cancelled. The stub never sends segments, so this is expected for it, but a real worker that sends `ok`
+  without `segments` would hang a job the same way. Smallest fix: treat it as a failed execute
+  (`retry_or_fail`) instead of crashing.
+
+Part 1 branch, read only: #16 both halves present (`<pool>/jobs/<job_id>/...` in `control/graph.py` and
+`vc-worker.rs`); #17 worker README lists exactly LMOVE, BLMOVE, SET EX, LREM, DEL (+ handshake) on
+`q:<pool>`, `processing:<id>`, `worker:<id>` = the ACL in `redis/start.sh`; #15 branch bench/results passes
+`check_results.py` except Eisha's `e3_dry.csv`, which only part3-infra has moved. The branch also edits
+`bench/make_inputs.py` (Part 3's folder): to review when it is merged.
+**Part 3 still to do once it is on main:** pass `BLOB_BACKEND=s3`, `S3_BUCKET` and per-pool MinIO keys to VMs
+(`gcp/startup.sh` passes only `S3_ENDPOINT` today) and to compose workers; create the per-pool MinIO users.
+
+### Re-check, 2026-12-18 (Part 3): PR #4 merged to main
+
+`git fetch`: `origin/main` = `49a6d7b` (PR #4: `part1-integration-fixes`, which also carries Eisha's
+`a40a504`, #16 control half), merged into part3-infra as `46e09f6`. Eisha's only new commit since
+2026-12-14 is `a40a504` (control/graph.py, main.py, fake_worker.py, tests/test_api.py, docs: every
+storage key is `<pool>/jobs/<job_id>/...`). Nothing for #19 is pushed anywhere.
+
+Checked on the merged tree (local compose, STUB worker image = plumbing only, no proofs, no cloud):
+- #3: running API loads `{'private': 0.161, 'confidential': 0.15, 'public': 0.102}`: PASS.
+- #14 (`results/lease_check_stub_20261218.log`, times from the control plane's own event table):
+  (a) kill -9 2.2 s after the worker went busy -> requeued +15.6 s (heartbeat expired), done +45.7 s by a
+  second worker (30 s stub task); (b) kill -9 + restart under the same id -> requeued +25.2 s ("alive but no
+  longer holds it"), done +55.2 s (was 450 s). Both match her claim (15 s heartbeat expiry / 20 s orphan
+  grace, 5 s watchdog): PASS.
+- Eisha's tests: `29 passed` (pytest 9.2.0 in the control-api image, compose Redis db 15). Autoscaler
+  tests: 19 OK. `bench/check_results.py`: 8 CSVs, 0 failing.
+- Stub high job `j_1bfa93ee` through the compose private pool: execute task `done` on
+  `stub-private-881a716ffe8c-1`; input stored at `/blobs/private/jobs/j_1bfa93ee/input.bin` (#16 control
+  half: PASS). The job then hit #19 (HTTP 500, `graph.py` line 122): **#19 still open**; job cancelled.
+- #17 after the merge (`results/redis_acl_recheck_20261218.log`): still holds.
+- Cloud: after the login, no VMs, MIGs, disks or addresses in the project.
 
 ---
 

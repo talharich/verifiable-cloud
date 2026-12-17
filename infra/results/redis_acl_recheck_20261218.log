@@ -1,0 +1,11 @@
+# #17 per-pool Redis users, re-check after merging main 49a6d7b (PR #4) into part3-infra 46e09f6, 2026-12-18.
+# Local compose Redis, redis-cli as each pool user (passwords from the container env, never printed).
+vc-public LRANGE q:private: NOPERM User vc-public has no permissions to run the 'lrange' command
+vc-public BLMOVE q:private: NOPERM No permissions to access a key
+vc-public LRANGE q:confidential: NOPERM User vc-public has no permissions to run the 'lrange' command
+vc-public BLMOVE q:confidential: NOPERM No permissions to access a key
+vc-public SET worker:private-evil: NOPERM No permissions to access a key
+vc-public SET worker:vc-public-x: OK
+vc-public BLMOVE q:public (own, empty): (nil after the 1 s timeout = allowed)
+vc-private LRANGE q:public: NOPERM User vc-private has no permissions to run the 'lrange' command
+# Own pool end to end: results/lease_check_stub_20261218.log, stub workers logged in as vc-public, tasks done.

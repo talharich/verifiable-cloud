@@ -1,0 +1,11 @@
+# #14 lease gaps re-check, 2026-12-18, main 49a6d7b merged into part3-infra 46e09f6. Local compose, STUB worker
+# (plumbing only, no proofs, no cloud). Requeue time = control plane's lease event ts - kill time; done = task ended_at - kill time.
+# Script: a scratch copy of the 2026-12-13 check (fixed to read the event table instead of polling the queue).
+01:10:47 === #14 lease check, STUB (plumbing only), task 30 s, orphan_grace_s 20, heartbeat expiry 15 s
+01:11:20 [a] t_206e0c0a busy on stub-vc-public-lease-a1, kill -9 2.2 s later; DB status at kill: queued
+01:12:06 [a] event 1797538295.90: requeued execute t_206e0c0a (attempt 2): heartbeat of stub-vc-public-lease-a1 expired
+01:12:06 [a] t_206e0c0a: requeued +15.6 s after kill, done +45.7 s by stub-vc-public-lease-a2, attempt 2
+01:12:31 [b] t_95a9427c busy on stub-vc-public-lease-b, kill -9 5.2 s later and restarted, same id
+01:13:26 [b] event 1797538376.22: requeued execute t_95a9427c (attempt 2): stub-vc-public-lease-b is alive but no longer holds it (now idle; restarted?)
+01:13:26 [b] t_95a9427c: requeued +25.2 s after kill, done +55.2 s by stub-vc-public-lease-b, attempt 2
+01:13:26 === summary: a requeued +15.6 s done +45.7 s | b requeued +25.2 s done +55.2 s
