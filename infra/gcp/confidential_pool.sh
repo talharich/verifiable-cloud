@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Confidential pool: CONF_MAX_WORKERS x CONF_MACHINE AMD SEV Confidential VMs named vc-conf-1..N.
+# Cloud-side backstop: GCP itself stops each VM VM_MAX_RUN_DURATION (default 3h) after it last started, even if
+# the laptop, the autoscaler or the gcloud login is gone. The timer restarts on every start (gcloud help).
+# (Not possible for the public MIG: GCP refuses MIGs of Spot VMs with a run duration or DELETE action.)
 #   confidential_pool.sh up       create the VM(s) (BILLABLE from boot; asks first unless ASSUME_YES=1)
 #   confidential_pool.sh start    start stopped VM(s)  (BILLABLE)
 #   confidential_pool.sh stop     stop them (no CPU cost while stopped; the 20 GB disk still costs a little)
@@ -23,7 +26,7 @@ check_cap() {  # check_cap EXTRA_CONF_VMS
 cost_note() { echo "This runs $1 x $CONF_MACHINE Confidential VM(s): roughly \$$(awk "BEGIN{printf \"%.2f\", $1*${EST_CONF_USD_PER_HOUR:-0.16}}")/hour (estimate) while running."; }
 
 cmd_up() {
-  require WORKER_IMAGE LAPTOP_TS_IP REDIS_PASSWORD TS_AUTHKEY
+  require WORKER_IMAGE LAPTOP_TS_IP REDIS_PASSWORD_CONFIDENTIAL MINIO_SECRET_CONFIDENTIAL TS_AUTHKEY
   gc compute firewall-rules describe vc-tailscale-udp --format="value(name)" >/dev/null 2>&1 \
     || echo "WARNING: firewall rule vc-tailscale-udp missing (infra/gcp/firewall.sh up): Tailscale may relay via DERP" >&2
   local have todo=() n
@@ -36,6 +39,7 @@ cmd_up() {
   gc compute instances create "${todo[@]}" --zone="$ZONE" \
     --machine-type="$CONF_MACHINE" \
     --confidential-compute-type=SEV --maintenance-policy=TERMINATE \
+    --max-run-duration="${VM_MAX_RUN_DURATION:-3h}" --instance-termination-action=STOP \
     --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
     --boot-disk-size=20GB --boot-disk-type=pd-balanced \
     --no-service-account --no-scopes \

@@ -167,7 +167,7 @@ def scaling_events(limit: int = 100) -> Source:
             r.update({k: v for k, v in json.loads(r.pop("data") or "{}").items() if k != "source"})
         except json.JSONDecodeError:
             pass
-        if r.get("decided_at"):  # real decision time (differs from ts when re-sent from the outbox)
+        if r.get("decided_at"):  # only events stored before 2026-12-13 (#12 fix): their ts was the receive time
             r["received_ts"], r["ts"] = r.get("ts"), r.pop("decided_at")
     n = infra_events.outbox_size()
     extra = {"outbox": n}

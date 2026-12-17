@@ -1,0 +1,38 @@
+=== #17 Redis per-pool users, local compose, STUB (plumbing only), 2026-12-13 13:47:41
+users: default vc-confidential vc-private vc-public
+
+1. access matrix (ok = allowed, NOPERM = refused by Redis)
+operation                                                vc-private  vc-confidential        vc-public
+read q:private (LRANGE)                                      NOPERM           NOPERM           NOPERM
+take from q:private (BLMOVE to own processing)                   ok           NOPERM           NOPERM
+write heartbeat worker:private-x                                 ok           NOPERM           NOPERM
+read q:confidential (LRANGE)                                 NOPERM           NOPERM           NOPERM
+take from q:confidential (BLMOVE to own processing)           NOPERM               ok           NOPERM
+write heartbeat worker:vc-conf-9                             NOPERM               ok           NOPERM
+read q:public (LRANGE)                                       NOPERM           NOPERM           NOPERM
+take from q:public (BLMOVE to own processing)                NOPERM           NOPERM               ok
+write heartbeat worker:vc-public-x                           NOPERM           NOPERM               ok
+read another worker's heartbeat (GET)                        NOPERM           NOPERM           NOPERM
+list keys (SCAN)                                             NOPERM           NOPERM           NOPERM
+KEYS *                                                       NOPERM           NOPERM           NOPERM
+CONFIG GET requirepass                                       NOPERM           NOPERM           NOPERM
+FLUSHALL                                                     NOPERM           NOPERM           NOPERM
+ACL LIST                                                     NOPERM           NOPERM           NOPERM
+   Redis's words for vc-public BLMOVE from q:private: NoPermissionError: No permissions to access a key
+
+2. end to end: stub worker --pool public --id vc-public-acltest as vc-public, POST /jobs low
+   heartbeat worker:stub-vc-public-acltest present: True
+   job j_e5ebb0df -> pool public
+   task ('t_25c72e74', 'done', 'stub-vc-public-acltest', 1)
+   worker log NOPERM/error lines: 0
+
+3. vc-public worker claiming id private-evil (heartbeat key outside its pool)
+   heartbeat worker:stub-private-evil present: False
+   worker log: 13:47:51 [stub-worker] heartbeat failed: No permissions to access a key
+
+4. compose private worker (logs in as vc-private), POST /jobs high j_3a2259d9 -> ('t_85cb4253', 'done', 'stub-private-5a1d7a281cf2-1')
+
+5. real vc-worker image cbdb9ab17a7c (main: BLPOP, redis-rs) --pool public --id vc-public-realacl as vc-public, idle 8 s
+   heartbeat key worker:vc-public-realacl: 1  (1 = present)
+   container log (passwords masked):
+     [1797151696.294] vc-worker vc-public-realacl listening on q:public (dev_mode=false, blobs=/blobs, control=http://control-api:8000)

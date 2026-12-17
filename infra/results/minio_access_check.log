@@ -1,0 +1,15 @@
+# #16 per-pool MinIO users, local compose, 2026-12-18 02:12:00. DENIED = MinIO refused (AccessDenied / insufficient permissions).
+# Root writes one object under each prefix first, so GET tests an existing object.
+key (prefix tried)                     op       vc-private       vc-confidential  vc-public       
+vc-blobs/private/jobs/<job>/...        GET      ok               DENIED           DENIED          
+vc-blobs/private/jobs/<job>/...        PUT      ok               DENIED           DENIED          
+vc-blobs/confidential/jobs/<job>/...   GET      DENIED           ok               DENIED          
+vc-blobs/confidential/jobs/<job>/...   PUT      DENIED           ok               DENIED          
+vc-blobs/public/jobs/<job>/...         GET      DENIED           DENIED           ok              
+vc-blobs/public/jobs/<job>/...         PUT      DENIED           DENIED           ok              
+vc-blobs/jobs/<job>/...                GET      DENIED           DENIED           DENIED          
+vc-blobs/jobs/<job>/...                PUT      DENIED           DENIED           DENIED          
+vc-blobs/ (whole bucket)               LIST     DENIED           DENIED           DENIED          
+own pool's object                      DELETE   DENIED           DENIED           DENIED          
+admin API (user list)                  ADMIN    DENIED           DENIED           DENIED          
+test objects removed

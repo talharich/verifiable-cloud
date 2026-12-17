@@ -1,6 +1,6 @@
 """E3: 10 jobs (2 high, 3 medium, 5 low) under all_public, all_private, hybrid; 3 runs each.
 
-Usage: python bench/e3_dry.py [--workers fake|dev|real] [--runs 3] [--out bench/results/e3_dry.csv]
+Usage: python bench/e3_dry.py [--workers fake|dev|real] [--runs 3] [--out infra/results/e3_dry.csv]
 
 Inputs are real guest inputs from bench/inputs/<program>.bin (made by bench/make_inputs.py), so the
 same script drives fake workers, vc-worker in dev mode, and real proving. A program missing from
@@ -14,7 +14,7 @@ from control.config import CFG
 ap = argparse.ArgumentParser()
 ap.add_argument("--workers", default="fake", help="label written to the CSV: fake | dev | real")
 ap.add_argument("--runs", type=int, default=3)
-ap.add_argument("--out", default="bench/results/e3_dry.csv")
+ap.add_argument("--out", default="infra/results/e3_dry.csv")   # fake/dev workers: never bench/results/ (real proofs only)
 a = ap.parse_args()
 
 API = CFG["api_url"]

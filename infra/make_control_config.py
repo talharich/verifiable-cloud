@@ -5,10 +5,12 @@ control/ is not edited. Its code reads VC_CONFIG, so compose points that at this
 Overrides (everything else is Eisha's file unchanged):
   redis_url   redis://:<REDIS_PASSWORD>@redis:6379/0   (compose Redis has a password)
   db_url      sqlite:////data/vc.db                     (-> infra/.run/control-data/vc.db for the dashboard)
-  blob_backend local, blob_dir /blobs                   (shared volume with the private workers; vc-worker
-                                                         has no S3 backend yet)
-  s3_*, bucket MinIO in compose, MINIO_* creds, MINIO_BUCKET (used only if blob_backend is switched to s3)
-  api_url     http://127.0.0.1:8000  (Eisha's CLI and e3 script, run from WSL with VC_CONFIG=infra/.run/control.yaml)
+  blob_backend BLOB_BACKEND from the shell or infra/.env, default s3 (the compose MinIO; the workers use the
+               same value: compose passes BLOB_BACKEND to them, VMs always use s3). local = blob_dir /blobs,
+               the volume shared with the compose workers (old fallback, laptop-only pools)
+  s3_*, bucket MinIO in compose, MINIO_ROOT_* creds (the control plane is the only root user), MINIO_BUCKET
+  (api_url is not overridden any more: control/config.yaml defaults to port 8000 since Part 2's fix of
+   INTEGRATION_ISSUES #6; VC_API_URL overrides it where needed)
 The output holds the Redis password: infra/.run/ is gitignored. Never printed.
 """
 import os
@@ -25,13 +27,12 @@ src = yaml.safe_load((REPO / "control" / "config.yaml").read_text())
 src.update({
     "redis_url": f"redis://:{cfg_env['REDIS_PASSWORD']}@redis:6379/0",
     "db_url": "sqlite:////data/vc.db",
-    "blob_backend": os.environ.get("CONTROL_BLOB_BACKEND", "local"),
+    "blob_backend": os.environ.get("BLOB_BACKEND") or cfg_env.get("BLOB_BACKEND") or "s3",
     "blob_dir": "/blobs",
     "s3_endpoint": "http://minio:9000",
     "s3_access_key": cfg_env["MINIO_ROOT_USER"],
     "s3_secret_key": cfg_env["MINIO_ROOT_PASSWORD"],
     "bucket": cfg_env.get("MINIO_BUCKET") or "vc-blobs",
-    "api_url": "http://127.0.0.1:8000",   # for control.cli / bench/e3_dry.py run from WSL with VC_CONFIG
 })
 out = INFRA / ".run" / "control.yaml"
 out.parent.mkdir(parents=True, exist_ok=True)
