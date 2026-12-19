@@ -1,0 +1,76 @@
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[1797172791.044] vc-worker agent-private-worker listening on q:private (dev_mode=true, blobs=local:/home/hp/verifiable-cloud/demo/agent/.run/blobs, control=http://127.0.0.1:18180)
+[1797172792.357] task t_j_agent_20261213-193952_1 (execute job j_agent_20261213-193952 program agent_safety_check)
+
+thread 'main' (1) panicked at src/main.rs:86:5:
+REJECT: recipient is not on the policy allow-list
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[1797172792.463]   FAILED: Guest panicked: REJECT: recipient is not on the policy allow-list
+[1797172802.111] task t_j_agent_20261213-194002_1 (execute job j_agent_20261213-194002 program agent_safety_check)
+[1797172802.212]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172802.212]   ok in 0.10s -> private/jobs/j_agent_20261213-194002/journal.bin
+[1797172802.321] task t_j_agent_20261213-194002_2 (prove job j_agent_20261213-194002 program agent_safety_check)
+[1797172802.324]   ok in 0.00s -> private/jobs/j_agent_20261213-194002/rcpt/0.bin
+[1797172802.540] task t_j_agent_20261213-194002_3 (finalize job j_agent_20261213-194002 program agent_safety_check)
+[1797172802.542]   finalize: receipt verified against image ID
+[1797172802.542]   ok in 0.00s -> private/jobs/j_agent_20261213-194002/receipt.bin
+[1797172824.166] task t_j_agent_20261213-194024_1 (execute job j_agent_20261213-194024 program agent_safety_check)
+[1797172824.276]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172824.276]   ok in 0.11s -> private/jobs/j_agent_20261213-194024/journal.bin
+[1797172824.377] task t_j_agent_20261213-194024_2 (prove job j_agent_20261213-194024 program agent_safety_check)
+[1797172824.380]   ok in 0.00s -> private/jobs/j_agent_20261213-194024/rcpt/0.bin
+[1797172824.587] task t_j_agent_20261213-194024_3 (finalize job j_agent_20261213-194024 program agent_safety_check)
+[1797172824.588]   finalize: receipt verified against image ID
+[1797172824.588]   ok in 0.00s -> private/jobs/j_agent_20261213-194024/receipt.bin
+[1797172834.666] task t_j_agent_20261213-194034_1 (execute job j_agent_20261213-194034 program agent_safety_check)
+[1797172834.775]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172834.775]   ok in 0.11s -> private/jobs/j_agent_20261213-194034/journal.bin
+[1797172834.876] task t_j_agent_20261213-194034_2 (prove job j_agent_20261213-194034 program agent_safety_check)
+[1797172834.880]   ok in 0.00s -> private/jobs/j_agent_20261213-194034/rcpt/0.bin
+[1797172835.087] task t_j_agent_20261213-194034_3 (finalize job j_agent_20261213-194034 program agent_safety_check)
+[1797172835.088]   finalize: receipt verified against image ID
+[1797172835.088]   ok in 0.00s -> private/jobs/j_agent_20261213-194034/receipt.bin
+[1797172838.766] task t_j_agent_20261213-194038_1 (execute job j_agent_20261213-194038 program agent_safety_check)
+[1797172838.870]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172838.870]   ok in 0.10s -> private/jobs/j_agent_20261213-194038/journal.bin
+[1797172838.975] task t_j_agent_20261213-194038_2 (prove job j_agent_20261213-194038 program agent_safety_check)
+[1797172838.978]   ok in 0.00s -> private/jobs/j_agent_20261213-194038/rcpt/0.bin
+[1797172839.184] task t_j_agent_20261213-194038_3 (finalize job j_agent_20261213-194038 program agent_safety_check)
+[1797172839.185]   finalize: receipt verified against image ID
+[1797172839.185]   ok in 0.00s -> private/jobs/j_agent_20261213-194038/receipt.bin
+[1797172844.086] task t_j_agent_20261213-194044_1 (execute job j_agent_20261213-194044 program agent_safety_check)
+[1797172844.198]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172844.198]   ok in 0.11s -> private/jobs/j_agent_20261213-194044/journal.bin
+[1797172844.297] task t_j_agent_20261213-194044_2 (prove job j_agent_20261213-194044 program agent_safety_check)
+[1797172844.300]   ok in 0.00s -> private/jobs/j_agent_20261213-194044/rcpt/0.bin
+[1797172844.509] task t_j_agent_20261213-194044_3 (finalize job j_agent_20261213-194044 program agent_safety_check)
+[1797172844.510]   finalize: receipt verified against image ID
+[1797172844.510]   ok in 0.00s -> private/jobs/j_agent_20261213-194044/receipt.bin
+[1797172854.428] task t_j_agent_20261213-194054_1 (execute job j_agent_20261213-194054 program agent_safety_check)
+[1797172854.530]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172854.530]   ok in 0.10s -> private/jobs/j_agent_20261213-194054/journal.bin
+[1797172854.637] task t_j_agent_20261213-194054_2 (prove job j_agent_20261213-194054 program agent_safety_check)
+[1797172854.639]   ok in 0.00s -> private/jobs/j_agent_20261213-194054/rcpt/0.bin
+[1797172854.848] task t_j_agent_20261213-194054_3 (finalize job j_agent_20261213-194054 program agent_safety_check)
+[1797172854.849]   finalize: receipt verified against image ID
+[1797172854.849]   ok in 0.00s -> private/jobs/j_agent_20261213-194054/receipt.bin
+[1797172858.465] task t_j_agent_20261213-194058_1 (execute job j_agent_20261213-194058 program agent_safety_check)
+[1797172858.571]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172858.571]   ok in 0.11s -> private/jobs/j_agent_20261213-194058/journal.bin
+[1797172858.674] task t_j_agent_20261213-194058_2 (prove job j_agent_20261213-194058 program agent_safety_check)
+[1797172858.676]   ok in 0.00s -> private/jobs/j_agent_20261213-194058/rcpt/0.bin
+[1797172858.883] task t_j_agent_20261213-194058_3 (finalize job j_agent_20261213-194058 program agent_safety_check)
+[1797172858.884]   finalize: receipt verified against image ID
+[1797172858.884]   ok in 0.00s -> private/jobs/j_agent_20261213-194058/receipt.bin
+[1797172864.302] task t_j_agent_20261213-194104_1 (execute job j_agent_20261213-194104 program agent_safety_check)
+
+thread 'main' (1) panicked at src/main.rs:86:5:
+REJECT: recipient is not on the policy allow-list
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[1797172864.406]   FAILED: Guest panicked: REJECT: recipient is not on the policy allow-list
+[1797172875.408] task t_j_agent_20261213-194115_1 (execute job j_agent_20261213-194115 program agent_safety_check)
+
+thread 'main' (1) panicked at src/main.rs:101:5:
+REJECT: possible prompt injection in memo (score 14027 >= 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[1797172875.517]   FAILED: Guest panicked: REJECT: possible prompt injection in memo (score 14027 >= 0)

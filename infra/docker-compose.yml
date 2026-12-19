@@ -79,11 +79,20 @@ services:
         control: ../control          # for control/requirements.txt (Part 2's pinned versions)
     environment:
       VC_CONFIG: /config/control.yaml
+      # Optional CORS for the console served elsewhere (e.g. Vercel, ?api=<this API>): comma-separated origins.
+      # Empty (default) = no CORS middleware, unchanged behaviour. docs/control-plane.md.
+      VC_CORS_ORIGINS: ${VC_CORS_ORIGINS:-}
+      # Access token for requests through a public tunnel (control/public_guard.py). Empty = refused.
+      VC_PUBLIC_TOKEN: ${VC_PUBLIC_TOKEN:-}
+      # DemoBank (demo/bank, run on the host): the demo console forwards transfers there.
+      VC_BANK_URL: ${BANK_URL_FOR_CONTROL:-http://host.docker.internal:8100}
     volumes:
       - ../control:/app/control:ro
+      - ../guests:/app/guests:ro         # safety + fraud models, so the demo console can build those inputs
       - ./.run/control.yaml:/config/control.yaml:ro
       - ./.run/control-data:/data
       - worker-blobs:/blobs
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["0.0.0.0:8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/metrics', timeout=3)"]

@@ -1,6 +1,6 @@
 # Defaults match the team stack in infra/docker-compose.yml. infra/make_control_config.py writes a
 # copy with the compose values (Redis password, /data DB, /blobs) and points VC_CONFIG at it.
-# Environment overrides (see control/config.py): VC_API_URL, VC_REDIS_URL, VC_S3_ACCESS_KEY, VC_S3_SECRET_KEY.
+# Environment overrides (see control/config.py): VC_API_URL, VC_REDIS_URL, VC_S3_ACCESS_KEY, VC_S3_SECRET_KEY, VC_BANK_URL.
 api_url: http://localhost:8000   # compose, the Windows firewall rule and the VM startup scripts use 8000
 redis_url: redis://localhost:6379/0
 # Blob storage. local = a folder shared with vc-worker (set the worker's BLOB_DIR to the same
@@ -37,5 +37,8 @@ orphan_grace_s: 20
 # treated as a worker error: retried, then the job fails (INTEGRATION_ISSUES #19). At po2 19 this
 # is ~2 billion cycles, far above any of our programs.
 max_segments: 4096
+# Part 1's DemoBank (demo/bank, POST /transfer). The demo console forwards an agent's transfer + its
+# receipt there. Compose sets VC_BANK_URL to reach the bank on the host.
+bank_url: http://localhost:8100
 saturated_queue_per_worker: 2   # used by place()
 long_public_queue: 20           # used by place()
