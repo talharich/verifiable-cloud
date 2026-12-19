@@ -3,15 +3,27 @@ from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi import Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import Session, select
 from control.config import CFG
 from control.db import engine, init_db, Job, Task, Event, new_id, log_event
-from control import infra, scheduler, crypto, graph, leases, metering, ui_api
+from control import infra, scheduler, crypto, graph, leases, metering, ui_api, public_guard
 
 app = FastAPI(title="Verifiable Cloud control plane")
+
+# Lock for requests through a public tunnel (control/public_guard.py): only the console's routes, only with
+# x-vc-token = VC_PUBLIC_TOKEN. Added before CORS, so CORS is the outer layer and refusals carry CORS headers.
+_public_token = os.environ.get("VC_PUBLIC_TOKEN", "").strip()
+
+@app.middleware("http")
+async def tunnel_lock(request: Request, call_next):
+    refused = public_guard.decide(request.method, request.url.path, request.headers, _public_token)
+    if refused:
+        return JSONResponse({"detail": refused[1]}, status_code=refused[0])
+    return await call_next(request)
 
 # Optional CORS, for the console served from another origin (e.g. a Vercel link with ?api=<this API>).
 # VC_CORS_ORIGINS = comma-separated origins, e.g. "https://vc-console.vercel.app,http://localhost:5500".

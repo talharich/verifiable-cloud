@@ -34,18 +34,32 @@ const state = {
   econWin: "session",
 };
 sessionStorage.setItem("vc-session-start", state.sessionStart);
-const dashboardUrl = (path = "") => `${location.protocol}//${location.hostname}:8501/${path}`;
-$("#side-verify").href = dashboardUrl("verifier");
-
-// Backend address: ?api=https://xyz.trycloudflare.com (trailing slash removed) when the console is served from
-// somewhere else (e.g. a Vercel link; the control plane then needs VC_CORS_ORIGINS). No parameter = "" = same
-// origin, as at localhost:8000/ui/.
-const API = (new URLSearchParams(location.search).get("api") || "").trim().replace(/\/+$/, "");
+// Link parameters, for the console served from somewhere else (e.g. Vercel):
+//   ?api=https://xyz.trycloudflare.com   control API address (trailing slash removed); the control plane then
+//                                        needs VC_CORS_ORIGINS. No parameter = "" = same origin (localhost:8000/ui/).
+//   ?token=...                           access token for a public tunnel (VC_PUBLIC_TOKEN, control/public_guard.py).
+//                                        Kept in this tab's sessionStorage and removed from the address bar, so it
+//                                        isn't shown on the projector.
+//   ?dash=https://abc.trycloudflare.com  Streamlit dashboard address for the verifier links (default <host>:8501).
+const params = new URLSearchParams(location.search);
+const cleanUrl = (v) => (v || "").trim().replace(/\/+$/, "");
+const API = cleanUrl(params.get("api"));
+const DASH = cleanUrl(params.get("dash"));
+if (params.has("token")) {
+  sessionStorage.setItem("vc-token", params.get("token").trim());
+  params.delete("token");
+  history.replaceState(null, "", location.pathname + (params.toString() ? `?${params}` : "") + location.hash);
+}
+const TOKEN = sessionStorage.getItem("vc-token") || "";
 $("#api-addr").textContent = `API: ${API || location.origin + " (this page's server)"}`;
+
+const dashboardUrl = (path = "") => DASH ? `${DASH}/${path}` : `${location.protocol}//${location.hostname}:8501/${path}`;
+$("#side-verify").href = dashboardUrl("verifier");
 
 // ------------------------------------------------------------------ helpers
 async function api(path, opts = {}) {
-  const r = await fetch(API + path, { headers: { "content-type": "application/json" }, ...opts });
+  const headers = { "content-type": "application/json", ...(TOKEN ? { "x-vc-token": TOKEN } : {}), ...(opts.headers || {}) };
+  const r = await fetch(API + path, { ...opts, headers });
   if (!r.ok) {
     let msg = `HTTP ${r.status}`;
     try { const j = await r.json(); msg = j.detail || msg; } catch { /* not json */ }
