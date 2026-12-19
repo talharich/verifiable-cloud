@@ -1,0 +1,3 @@
+scenario,mode,job_id,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+ops_failure,real,j_30a1d5aa,low,public,done,0,0,1,vc-public-4tnh vc-public-6p70,vc-public-4tnh,215.0,2,1797699830.115,1797700456.649,4.7,626.5,VALID,approve=True dev_mode_verifier=False
+ops_failure,real,j_44b53df1,low,public,done,0,0,1,vc-public-4tnh vc-public-6p70,vc-public-6p70,210.0,1,1797699830.161,1797700448.811,10.5,618.6,VALID,approve=True dev_mode_verifier=False

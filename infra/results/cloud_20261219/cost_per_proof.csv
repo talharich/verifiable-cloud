@@ -1,0 +1,3 @@
+pool,machine,valid_proofs,prove_s_min,prove_s_avg,prove_s_max,a2_worker_s_per_unit,measured_over_a2,rate_usd_per_h,usd_per_proof_at_measured_s,usd_per_proof_at_a2_55s
+public,e2-standard-4 Spot (GCP),32,208.0,211.6,226.8,55.0,3.85,0.102,0.00599,0.00156
+private,laptop container (1 worker),3,73.8,79.5,84.1,55.0,1.44,0.161,0.00355,0.00246

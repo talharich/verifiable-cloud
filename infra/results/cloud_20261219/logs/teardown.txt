@@ -1,0 +1,25 @@
+kill switch disarmed (pid 14423)
+== stopping autoscaler (pid 15992)
+   autoscaler stopped
+== deleting vc-public and its VMs
+Deleting Managed Instance Group...
+..Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+done.
+== deleting template vc-public-tpl-20261219-205955
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261219-205955].
+== deleting template vc-public-tpl-20261219-215006
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261219-215006].
+== deleting template vc-public-tpl-20261219-221601
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261219-221601].
+== public pool down
+== deleting every vc-* VM
+
+=== anything billable still in project verifiable-cloud (empty = nothing):
+--- instances
+--- managed groups
+--- instance templates
+--- disks
+--- static IPs
+--- snapshots
+--- custom images
+--- forwarding rules

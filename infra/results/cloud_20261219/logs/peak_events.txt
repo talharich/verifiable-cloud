@@ -1,0 +1,83 @@
+1797697732.669	21:28:52	placement	job j_981b7b4c (high) -> private: high never leaves private
+1797697732.761	21:28:52	task	execute t_fb16e829 done on private-558dcce89787-1 in 0.1s
+1797697806.599	21:30:06	task	prove t_2bde185d done on private-558dcce89787-1 in 73.8s
+1797697806.637	21:30:06	task	finalize t_e0ebe826 done on private-558dcce89787-1 in 0.0s
+1797697806.637	21:30:06	job	job j_981b7b4c done: 1 segments
+1797697732.692	21:28:52	placement	job j_0825d7ac (low) -> public: low default: Spot pool
+1797697738.381	21:28:58	task	execute t_7a6f8a40 done on vc-public-83k7 in 4.8s
+1797698070.566	21:34:30	task	prove t_d5805bfb done on vc-public-zt4x in 212.5s
+1797698714.139	21:45:14	task	finalize t_6215a13d done on vc-public-1gbx in 9.1s
+1797698714.139	21:45:14	job	job j_0825d7ac done: 1 segments
+1797697732.714	21:28:52	placement	job j_c768e194 (low) -> public: low default: Spot pool
+1797697738.723	21:28:58	task	execute t_8229ee45 done on vc-public-hpwl in 5.1s
+1797698069.377	21:34:29	task	prove t_f9c86dbf done on vc-public-mjdn in 211.3s
+1797698712.525	21:45:12	task	finalize t_cf7ea0ba done on vc-public-mjdn in 8.1s
+1797698712.525	21:45:12	job	job j_c768e194 done: 1 segments
+1797697732.735	21:28:52	placement	job j_a1892fb1 (low) -> public: low default: Spot pool
+1797697742.826	21:29:02	task	execute t_e8898103 done on vc-public-w739 in 9.1s
+1797698074.109	21:34:34	task	prove t_5cc4cd04 done on vc-public-1gbx in 209.1s
+1797698724.987	21:45:24	task	finalize t_aef5b185 done on vc-public-mjdn in 10.4s
+1797698724.987	21:45:24	job	job j_a1892fb1 done: 1 segments
+1797697732.756	21:28:52	placement	job j_b5f3dac8 (low) -> public: low default: Spot pool
+1797697745.256	21:29:05	task	execute t_83de1d27 done on vc-public-83k7 in 4.5s
+1797698280.796	21:38:00	task	prove t_7dbfaf98 done on vc-public-mjdn in 210.5s
+1797698721.994	21:45:21	task	finalize t_128cd7d9 done on vc-public-1gbx in 5.9s
+1797698721.994	21:45:21	job	job j_b5f3dac8 done: 1 segments
+1797697732.782	21:28:52	placement	job j_a935abfd (low) -> public: low default: Spot pool
+1797697746.157	21:29:06	task	execute t_6c32d49b done on vc-public-hpwl in 5.0s
+1797698280.818	21:38:00	task	prove t_d154d8ea done on vc-public-zt4x in 209.3s
+1797698736.028	21:45:36	task	finalize t_fc7a1f06 done on vc-public-zt4x in 13.8s
+1797698736.028	21:45:36	job	job j_a935abfd done: 1 segments
+1797697732.803	21:28:52	placement	job j_d960a86f (low) -> public: low default: Spot pool
+1797697749.006	21:29:09	task	execute t_32912a42 done on vc-public-w739 in 3.4s
+1797698282.978	21:38:02	task	prove t_5294c982 done on vc-public-1gbx in 208.0s
+1797698731.228	21:45:31	task	finalize t_dce5cd33 done on vc-public-1gbx in 6.7s
+1797698731.228	21:45:31	job	job j_d960a86f done: 1 segments
+1797697732.825	21:28:52	placement	job j_342c45dc (low) -> public: low default: Spot pool
+1797697750.599	21:29:10	task	execute t_69f131ea done on vc-public-83k7 in 3.6s
+1797698492.610	21:41:32	task	prove t_3bdfcf32 done on vc-public-mjdn in 211.0s
+1797698739.852	21:45:39	task	finalize t_79329b77 done on vc-public-1gbx in 6.7s
+1797698739.852	21:45:39	job	job j_342c45dc done: 1 segments
+1797697732.849	21:28:52	placement	job j_9f475991 (low) -> public: low default: Spot pool
+1797697751.806	21:29:11	task	execute t_c03ccfbf done on vc-public-hpwl in 3.9s
+1797698496.603	21:41:36	task	prove t_e6a64cce done on vc-public-zt4x in 215.0s
+1797698751.329	21:45:51	task	finalize t_37b21a61 done on vc-public-mjdn in 14.6s
+1797698751.329	21:45:51	job	job j_9f475991 done: 1 segments
+1797697732.871	21:28:52	placement	job j_6f3a7523 (low) -> public: low default: Spot pool
+1797697754.244	21:29:14	task	execute t_5c750b8b done on vc-public-w739 in 3.3s
+1797698492.467	21:41:32	task	prove t_d9ee5d72 done on vc-public-1gbx in 208.0s
+1797698734.862	21:45:34	task	finalize t_1708e7b3 done on vc-public-mjdn in 8.0s
+1797698734.862	21:45:34	job	job j_6f3a7523 done: 1 segments
+1797697732.893	21:28:52	placement	job j_e1ee3828 (low) -> public: low default: Spot pool
+1797697755.959	21:29:15	task	execute t_d40d1843 done on vc-public-83k7 in 3.6s
+1797698703.211	21:45:03	task	prove t_3b1a9090 done on vc-public-1gbx in 209.6s
+1797698962.117	21:49:22	task	finalize t_04c57a48 done on vc-public-1gbx in 8.1s
+1797698962.117	21:49:22	job	job j_e1ee3828 done: 1 segments
+1797697732.917	21:28:52	placement	job j_5e3572fc (low) -> public: low default: Spot pool
+1797697757.020	21:29:17	task	execute t_a7efbbd3 done on vc-public-hpwl in 3.4s
+1797698702.569	21:45:02	task	prove t_2ca48bdd done on vc-public-mjdn in 208.5s
+1797698957.656	21:49:17	task	finalize t_cd022deb done on vc-public-zt4x in 6.9s
+1797698957.657	21:49:17	job	job j_5e3572fc done: 1 segments
+1797697732.939	21:28:52	placement	job j_15f0058f (low) -> public: low default: Spot pool
+1797697774.420	21:29:34	lease	requeued execute t_74af25c4 (attempt 2): heartbeat of vc-public-w739 expired
+1797698499.274	21:41:39	task	execute t_74af25c4 done on vc-public-zt4x in 1.8s
+1797698948.836	21:49:08	task	prove t_d41d1fcc done on vc-public-zt4x in 211.0s
+1797698969.823	21:49:29	task	finalize t_38368d40 done on vc-public-1gbx in 5.8s
+1797698969.823	21:49:29	job	job j_15f0058f done: 1 segments
+1797697732.964	21:28:52	placement	job j_df072a71 (low) -> public: low default: Spot pool
+1797697774.428	21:29:34	lease	requeued execute t_7ea61d3a (attempt 2): heartbeat of vc-public-83k7 expired
+1797698502.210	21:41:42	task	execute t_7ea61d3a done on vc-public-zt4x in 2.1s
+1797698951.824	21:49:11	task	prove t_8f94ccd2 done on vc-public-1gbx in 210.1s
+1797698973.652	21:49:33	task	finalize t_deb47ee3 done on vc-public-mjdn in 7.0s
+1797698973.652	21:49:33	job	job j_df072a71 done: 1 segments
+1797697732.988	21:28:52	placement	job j_e0ba1890 (low) -> public: low default: Spot pool
+1797697774.433	21:29:34	lease	requeued execute t_78e2ed80 (attempt 2): heartbeat of vc-public-hpwl expired
+1797698505.309	21:41:45	task	execute t_78e2ed80 done on vc-public-zt4x in 2.2s
+1797698964.807	21:49:24	task	prove t_e0bcebe2 done on vc-public-mjdn in 211.5s
+1797698973.114	21:49:33	task	finalize t_8985ee2d done on vc-public-zt4x in 5.1s
+1797698973.115	21:49:33	job	job j_e0ba1890 done: 1 segments
+1797697733.010	21:28:53	placement	job j_d91b9e91 (low) -> public: low default: Spot pool
+1797697863.551	21:31:03	task	execute t_d266d375 done on vc-public-1gbx in 5.1s
+1797698720.411	21:45:20	task	prove t_0a23e417 done on vc-public-zt4x in 214.0s
+1797698966.178	21:49:26	task	finalize t_5280ce0b done on vc-public-zt4x in 6.1s
+1797698966.178	21:49:26	job	job j_d91b9e91 done: 1 segments

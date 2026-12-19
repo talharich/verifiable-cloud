@@ -1,0 +1,30 @@
+{
+ "scenario": "ops_rolling2",
+ "jobs_in": 3,
+ "low_in": 3,
+ "high_in": 0,
+ "jobs_done": 3,
+ "all_valid": true,
+ "all_dev_mode_false": true,
+ "placement": {
+  "low": [
+   "public"
+  ]
+ },
+ "low_job_s_min": 291.8,
+ "low_job_s_avg": 366.4,
+ "low_job_s_max": 509.1,
+ "total_s_first_submit_to_last_done": 509.2,
+ "throughput_jobs_per_min": 0.35,
+ "public_workers_used": [
+  "vc-public-4tnh",
+  "vc-public-6p70",
+  "vc-public-bssn",
+  "vc-public-dzh1",
+  "vc-public-g4pw"
+ ],
+ "window": [
+  1797700486.265,
+  1797700995.462
+ ]
+}

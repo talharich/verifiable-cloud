@@ -1,0 +1,14 @@
+== creating instance template vc-public-tpl-20261219-221601 (e2-standard-4, Spot, image ghcr.io/abdurrafay2006/vc-worker:d6dbc79b2fb0)
+Created [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261219-221601].
+WARNING: Some requests generated warnings:
+ - You are creating an instance template with global DNS attributes. VM instances using global DNS are vulnerable to cross-regional outages. To reduce the risk of widespread service disruption, use zonal DNS instead. Learn more at https://cloud.google.com/compute/docs/networking/zonal-dns?utm_id=tmpl-insert
+
+vc-public-tpl-20261219-221601
+== vc-public exists: switching it to vc-public-tpl-20261219-221601 (new VMs use it; size unchanged = 3)
+Updated [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+vc-public: target size 3 (max 3), template vc-public-tpl-20261219-221601
+VM              STATE     ACTION
+vc-public-4tnh  RUNNING   NONE
+vc-public-6p70  STOPPING  DELETING
+vc-public-dzh1  RUNNING   NONE
+vc-public-g4pw  RUNNING   NONE

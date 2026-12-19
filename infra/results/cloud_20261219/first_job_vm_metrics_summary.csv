@@ -1,0 +1,2 @@
+scenario,vm,samples,cpu_avg_pct,cpu_peak_pct,mem_peak_gib
+first_job,vc-public-ksjf,6,58.2,98.8,4.24

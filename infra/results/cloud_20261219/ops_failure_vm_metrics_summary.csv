@@ -1,0 +1,4 @@
+scenario,vm,samples,cpu_avg_pct,cpu_peak_pct,mem_peak_gib
+ops_failure,vc-public-4tnh,12,38.5,98.9,4.26
+ops_failure,vc-public-6p70,13,77.6,99.2,4.24
+ops_failure,vc-public-dzh1,13,0.3,0.3,2.01

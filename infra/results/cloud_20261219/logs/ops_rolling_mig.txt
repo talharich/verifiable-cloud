@@ -1,0 +1,146 @@
+21:49:51 submitted 6 low jobs (runner pid 22426); waiting for 2 busy public workers
+21:50:00 old template vc-public-tpl-20261219-205955; VMs:
+NAME            STATUS   INSTANCE_TEMPLATE              ACTION
+vc-public-1gbx  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-mjdn  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  RUNNING  vc-public-tpl-20261219-205955  NONE
+21:51:15 new template version vc-public-tpl-20261219-215006; starting rolling update (max-surge 1, max-unavailable 0)
+Updated [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+vc-public
+--- 21:51:27
+vc-public-1gbx  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  STAGING  vc-public-tpl-20261219-215006  CREATING
+vc-public-mjdn  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  RUNNING  vc-public-tpl-20261219-205955  NONE
+--- 21:51:44
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  STOPPING                                 DELETING
+--- 21:52:03
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  STOPPING                                 DELETING
+--- 21:52:21
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  STOPPING                                 DELETING
+--- 21:52:39
+vc-public-1gbx  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  STAGING  vc-public-tpl-20261219-215006  CREATING
+vc-public-mjdn  RUNNING  vc-public-tpl-20261219-205955  NONE
+--- 21:52:57
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  STOPPING                                 DELETING
+--- 21:53:14
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  STOPPING                                 DELETING
+--- 21:53:31
+vc-public-1gbx  RUNNING   vc-public-tpl-20261219-205955  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-mjdn  STOPPING                                 DELETING
+--- 21:53:50
+vc-public-1gbx  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-4tnh           vc-public-tpl-20261219-215006  CREATING
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:54:08
+vc-public-1gbx  STOPPING                                 DELETING
+vc-public-4tnh  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+--- 21:54:25
+vc-public-1gbx  STOPPING                                 DELETING
+vc-public-4tnh  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+--- 21:54:44
+vc-public-1gbx  STOPPING                                 DELETING
+vc-public-4tnh  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+--- 21:55:02
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:55:20
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:55:38
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:55:55
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:56:14
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:56:32
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:56:48
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:57:06
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:57:24
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:57:42
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:58:00
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:58:17
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 21:59:04
+ERROR: gcloud crashed (SSLError): HTTPSConnectionPool(host='compute.googleapis.com', port=443): Max retries exceeded with url: /compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public/listManagedInstances?alt=json&maxResults=500 (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1087)')))
+
+If you would like to report this issue, please run the following command:
+  gcloud feedback
+
+To check gcloud for common problems, please run the following command:
+  gcloud info --run-diagnostics
+--- 22:00:27
+ERROR: gcloud crashed (ConnectionError): HTTPSConnectionPool(host='compute.googleapis.com', port=443): Max retries exceeded with url: /compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public/listManagedInstances?alt=json&maxResults=500 (Caused by NameResolutionError("HTTPSConnection(host='compute.googleapis.com', port=443): Failed to resolve 'compute.googleapis.com' ([Errno -3] Temporary failure in name resolution)"))
+
+If you would like to report this issue, please run the following command:
+  gcloud feedback
+
+To check gcloud for common problems, please run the following command:
+  gcloud info --run-diagnostics
+--- 22:01:42
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 22:02:01
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+--- 22:02:19
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+22:02:34 jobs runner exit 1 (0 = every job done, VALID, dev_mode false)

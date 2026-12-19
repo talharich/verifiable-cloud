@@ -1,0 +1,7 @@
+scenario,vm,samples,cpu_avg_pct,cpu_peak_pct,mem_peak_gib
+ops_rolling2,vc-public-4tnh,5,73.7,99.2,4.11
+ops_rolling2,vc-public-6p70,5,83.8,98.3,4.11
+ops_rolling2,vc-public-bssn,7,52.2,99.6,4.22
+ops_rolling2,vc-public-dzh1,7,43.5,99.5,4.1
+ops_rolling2,vc-public-g4pw,8,45.4,98.7,4.17
+ops_rolling2,vc-public-ns19,2,16.5,17.2,2.03

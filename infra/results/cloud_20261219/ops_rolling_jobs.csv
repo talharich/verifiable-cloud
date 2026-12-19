@@ -1,0 +1,7 @@
+scenario,mode,job_id,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+ops_rolling,real,j_54a22a59,low,public,done,0,0,1,vc-public-1gbx vc-public-6p70,vc-public-1gbx,210.0,1,1797698991.398,1797699410.358,-0.3,419.0,VALID,approve=True dev_mode_verifier=False
+ops_rolling,real,j_57e42b80,low,public,failed,0,0 None,1,vc-public-4tnh vc-public-zt4x,vc-public-4tnh,,3,1797698991.445,1797699550.876,-0.3,559.4,NO RECEIPT,prove t_fcc3ad22: heartbeat of vc-public-4tnh expired
+ops_rolling,real,j_46b91d86,low,public,failed,0,0,1, vc-public-mjdn,,,3,1797698991.484,1797699688.009,-0.3,696.5,NO RECEIPT,prove t_52e4a625: write blob public/jobs/j_46b91d86/rcpt/0.bin to s3:http://100.118.43.100:9000/vc-blobs: attohttpc: Io Error: connection timed out
+ops_rolling,real,j_21e67ac5,low,public,done,0,0,1,vc-public-1gbx vc-public-6p70,vc-public-6p70,208.7,3,1797698991.524,1797699738.104,4.8,746.6,VALID,approve=True dev_mode_verifier=False
+ops_rolling,real,j_ccee1452,low,public,failed,0,0 None,1,vc-public-dzh1 vc-public-mjdn,vc-public-dzh1,,3,1797698991.566,1797699530.777,5.0,539.2,NO RECEIPT,prove t_f2a2fe92: heartbeat of vc-public-dzh1 expired
+ops_rolling,real,j_cc649cc9,low,public,done,0,0,1,vc-public-6p70 vc-public-dzh1 vc-public-zt4x,vc-public-dzh1,226.8,1,1797698991.605,1797699745.06,5.3,753.5,VALID,approve=True dev_mode_verifier=False

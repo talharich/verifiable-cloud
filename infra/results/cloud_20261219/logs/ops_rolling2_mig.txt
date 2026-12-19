@@ -1,0 +1,139 @@
+22:14:46 submitted 3 low jobs (runner pid 27311); waiting for 2 busy public workers
+22:14:51 old template ; VMs:
+22:14:51 new template version ; starting rolling update (max-surge 1, max-unavailable 0)
+infra/lib.sh: line 27: gcloud: command not found
+--- 22:14:51
+infra/lib.sh: line 27: gcloud: command not found
+--- 22:15:02
+infra/lib.sh: line 27: gcloud: command not found
+--- 22:15:12
+infra/lib.sh: line 27: gcloud: command not found
+--- 22:15:22
+infra/lib.sh: line 27: gcloud: command not found
+--- 22:15:32
+infra/lib.sh: line 27: gcloud: command not found
+=== manual steps (script stopped: gcloud not on PATH) ===
+22:15:56 old template vc-public-tpl-20261219-215006; VMs:
+NAME            STATUS   INSTANCE_TEMPLATE              ACTION
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+22:17:08 new template version vc-public-tpl-20261219-221601; starting rolling update (max-surge 1, max-unavailable 0)
+Updated [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+vc-public
+--- 22:17:24
+vc-public-4tnh  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  STOPPING                                 DELETING
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:17:37
+vc-public-4tnh  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-6p70  STOPPING                                 DELETING
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:17:51
+vc-public-4tnh  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-bssn           vc-public-tpl-20261219-221601  CREATING
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:18:05
+vc-public-4tnh  STOPPING                                 DELETING
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:18:17
+vc-public-4tnh  STOPPING                                 DELETING
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:18:31
+vc-public-4tnh  STOPPING                                 DELETING
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:18:45
+vc-public-4tnh  STOPPING                                 DELETING
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING   vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:18:58
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19           vc-public-tpl-20261219-221601  CREATING
+--- 22:19:12
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  RUNNING  vc-public-tpl-20261219-215006  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  STAGING  vc-public-tpl-20261219-221601  CREATING
+--- 22:19:24
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  STOPPING                                 DELETING
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:19:38
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  STOPPING                                 DELETING
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:19:50
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  STOPPING                                 DELETING
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:20:03
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-dzh1  STOPPING                                 DELETING
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING   vc-public-tpl-20261219-221601  NONE
+--- 22:20:15
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:20:29
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:20:43
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:20:57
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:21:11
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  STOPPING                                 DELETING
+--- 22:21:25
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  STOPPING                                 DELETING
+--- 22:21:39
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  STOPPING                                 DELETING
+--- 22:21:51
+vc-public-bssn  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING   vc-public-tpl-20261219-221601  NONE
+vc-public-ns19  STOPPING                                 DELETING
+--- 22:22:06
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:22:18
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:22:32
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:22:46
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:23:00
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+--- 22:23:13
+vc-public-bssn  RUNNING  vc-public-tpl-20261219-221601  NONE
+vc-public-g4pw  RUNNING  vc-public-tpl-20261219-221601  NONE
+22:23:25 jobs runner finished

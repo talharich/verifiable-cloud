@@ -1,0 +1,14 @@
+22:03:49.810 b) submitted 2 low jobs (runner pid 25297)
+22:03:49.823 c) mode now: hybrid
+22:03:49.929 c) hybrid: high job {"job_id":"j_0934e4a6","pool":"private"}
+22:03:49.939 c) POST /admin/mode/all_public -> {"mode":"all_public"}
+22:03:50.180 c) all_public: high job {"job_id":"j_3fc470fe","pool":"public"}
+22:03:50.303 c) POST /admin/mode/hybrid -> {"mode":"hybrid"}
+22:03:50.116 c) hybrid again: high job {"job_id":"j_fbbc360a","pool":"private"}
+22:04:21.190 b) deleting VM vc-public-4tnh (busy on prove task t_fcc3ad22)
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instances/vc-public-4tnh].
+22:05:19.768 b) delete returned (MIG target size unchanged: it recreates a VM)
+22:07:39.482 b) MANUAL retry: deleting VM vc-public-4tnh (busy for 30 s on prove task t_ae4f1983 of a live 3.4b job)
+22:08:37.719 b) delete returned
+22:14:17.134 b) jobs runner exit 0 (0 = both done, VALID, dev_mode false)
+22:14:17.208 c) all three high jobs finished
