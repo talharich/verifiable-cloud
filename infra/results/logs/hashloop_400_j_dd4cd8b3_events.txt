@@ -1,0 +1,11 @@
+1797687313.482	placement	job j_dd4cd8b3 (high) -> private: high never leaves private
+1797687313.606	task	execute t_090e154e done on private-abdbd4d9b1ca-1 in 0.1s
+1797687446.934	task	prove t_e01b6cdb done on private-abdbd4d9b1ca-1 in 133.3s
+1797687575.728	task	prove t_89ce1f98 done on private-abdbd4d9b1ca-1 in 128.8s
+1797687698.730	task	prove t_4e5a3bff done on private-abdbd4d9b1ca-1 in 123.0s
+1797687830.546	task	prove t_f104dd28 done on private-abdbd4d9b1ca-1 in 131.8s
+1797687851.488	task	join t_f67b1b8c done on private-abdbd4d9b1ca-1 in 20.9s
+1797687872.588	task	join t_3fe4482f done on private-abdbd4d9b1ca-1 in 21.1s
+1797687893.518	task	join t_297c844d done on private-abdbd4d9b1ca-1 in 20.9s
+1797687893.563	task	finalize t_cb14227a done on private-abdbd4d9b1ca-1 in 0.0s
+1797687893.564	job	job j_dd4cd8b3 done: 4 segments

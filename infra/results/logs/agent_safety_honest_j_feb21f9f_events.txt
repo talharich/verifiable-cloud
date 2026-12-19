@@ -1,0 +1,5 @@
+1797687941.324	placement	job j_feb21f9f (high) -> private: high never leaves private
+1797687941.420	task	execute t_307490ed done on private-abdbd4d9b1ca-1 in 0.1s
+1797688009.944	task	prove t_d911817d done on private-abdbd4d9b1ca-1 in 68.5s
+1797688009.988	task	finalize t_d6ff09bc done on private-abdbd4d9b1ca-1 in 0.0s
+1797688009.988	job	job j_feb21f9f done: 1 segments

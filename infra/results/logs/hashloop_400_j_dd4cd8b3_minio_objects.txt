@@ -1,0 +1,6 @@
+# objects seen in MinIO under private/jobs/j_dd4cd8b3/ (bucket vc-blobs), sampled every 5 s while the job ran,
+# with the first time each was seen (Unix s). The control plane deletes all but receipt + journal at the end.
+# NOTE (run 1): this listing was empty while the job ran: the sampler used `find`, which the Chainguard MinIO
+# image does not have (fixed before the next runs: bash glob). The seg/0..3.bin keys of this job are known only
+# from the control plane's prove task messages (segment_key = private/jobs/j_dd4cd8b3/seg/0.bin .. 3.bin); the
+# direct MinIO listing of segments is in hashloop_400_run2_j_00d73433_minio_objects.txt.

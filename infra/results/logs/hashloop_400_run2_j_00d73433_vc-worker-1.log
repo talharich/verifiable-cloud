@@ -1,0 +1,20 @@
+[1797688039.390] task t_1b033ba4 (execute job j_00d73433 program hash_loop)
+[1797688039.468]   execute: 4 segments, 2097152 cycles (1766958 user), journal 132 B, encrypted=true
+[1797688039.468]   ok in 0.08s -> private/jobs/j_00d73433/journal.bin
+[1797688039.485] task t_83718de4 (prove job j_00d73433 program hash_loop)
+[1797688156.091]   ok in 116.61s -> private/jobs/j_00d73433/rcpt/0.bin
+[1797688156.099] task t_7282f3f2 (prove job j_00d73433 program hash_loop)
+[1797688272.891]   ok in 116.79s -> private/jobs/j_00d73433/rcpt/1.bin
+[1797688272.902] task t_c5de3142 (prove job j_00d73433 program hash_loop)
+[1797688390.062]   ok in 117.16s -> private/jobs/j_00d73433/rcpt/2.bin
+[1797688390.070] task t_ccb7c69b (prove job j_00d73433 program hash_loop)
+[1797688505.661]   ok in 115.59s -> private/jobs/j_00d73433/rcpt/3.bin
+[1797688505.672] task t_b5de3190 (join job j_00d73433 program hash_loop)
+[1797688524.842]   ok in 19.17s -> private/jobs/j_00d73433/rcpt/0-1.bin
+[1797688524.849] task t_7bf14598 (join job j_00d73433 program hash_loop)
+[1797688543.984]   ok in 19.13s -> private/jobs/j_00d73433/rcpt/2-3.bin
+[1797688543.994] task t_78c47322 (join job j_00d73433 program hash_loop)
+[1797688562.724]   ok in 18.73s -> private/jobs/j_00d73433/rcpt/0-3.bin
+[1797688562.734] task t_c2c3ee84 (finalize job j_00d73433 program hash_loop)
+[1797688562.763]   finalize: receipt verified against image ID
+[1797688562.763]   ok in 0.03s -> private/jobs/j_00d73433/receipt.bin

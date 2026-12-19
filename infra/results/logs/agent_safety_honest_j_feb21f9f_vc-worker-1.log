@@ -1,0 +1,8 @@
+[1797687941.329] task t_307490ed (execute job j_feb21f9f program agent_safety_check)
+[1797687941.418]   execute: 1 segments, 262144 cycles (103017 user), journal 392 B, encrypted=true
+[1797687941.418]   ok in 0.09s -> private/jobs/j_feb21f9f/journal.bin
+[1797687941.427] task t_d911817d (prove job j_feb21f9f program agent_safety_check)
+[1797688009.938]   ok in 68.51s -> private/jobs/j_feb21f9f/rcpt/0.bin
+[1797688009.952] task t_d6ff09bc (finalize job j_feb21f9f program agent_safety_check)
+[1797688009.982]   finalize: receipt verified against image ID
+[1797688009.983]   ok in 0.03s -> private/jobs/j_feb21f9f/receipt.bin
