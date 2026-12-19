@@ -79,8 +79,10 @@ def serve_pages() -> None:
     except Exception:
         pass
     host, port = PAGES.split("//", 1)[1].split(":")
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(HERE / "pages"))
-    handler.log_message = lambda *a, **k: None
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+    handler = functools.partial(Quiet, directory=str(HERE / "pages"))
     srv = http.server.ThreadingHTTPServer((host, int(port)), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
