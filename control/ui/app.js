@@ -37,9 +37,15 @@ sessionStorage.setItem("vc-session-start", state.sessionStart);
 const dashboardUrl = (path = "") => `${location.protocol}//${location.hostname}:8501/${path}`;
 $("#side-verify").href = dashboardUrl("verifier");
 
+// Backend address: ?api=https://xyz.trycloudflare.com (trailing slash removed) when the console is served from
+// somewhere else (e.g. a Vercel link; the control plane then needs VC_CORS_ORIGINS). No parameter = "" = same
+// origin, as at localhost:8000/ui/.
+const API = (new URLSearchParams(location.search).get("api") || "").trim().replace(/\/+$/, "");
+$("#api-addr").textContent = `API: ${API || location.origin + " (this page's server)"}`;
+
 // ------------------------------------------------------------------ helpers
 async function api(path, opts = {}) {
-  const r = await fetch(path, { headers: { "content-type": "application/json" }, ...opts });
+  const r = await fetch(API + path, { headers: { "content-type": "application/json" }, ...opts });
   if (!r.ok) {
     let msg = `HTTP ${r.status}`;
     try { const j = await r.json(); msg = j.detail || msg; } catch { /* not json */ }

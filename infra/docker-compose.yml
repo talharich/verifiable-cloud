@@ -79,6 +79,9 @@ services:
         control: ../control          # for control/requirements.txt (Part 2's pinned versions)
     environment:
       VC_CONFIG: /config/control.yaml
+      # Optional CORS for the console served elsewhere (e.g. Vercel, ?api=<this API>): comma-separated origins.
+      # Empty (default) = no CORS middleware, unchanged behaviour. docs/control-plane.md.
+      VC_CORS_ORIGINS: ${VC_CORS_ORIGINS:-}
       # DemoBank (demo/bank, run on the host): the demo console forwards transfers there.
       VC_BANK_URL: ${BANK_URL_FOR_CONTROL:-http://host.docker.internal:8100}
     volumes:
