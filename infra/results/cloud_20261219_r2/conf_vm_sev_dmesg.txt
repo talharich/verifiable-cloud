@@ -1,0 +1,7 @@
+[    0.482364] Memory Encryption Features active: AMD SEV
+[    0.483069] SEV: Status: SEV 
+[    0.948426] software IO TLB: Memory encryption is active and system is using DMA bounce buffers
+2026-12-19T19:13:42.204344+00:00 vc-conf-1 kernel: Memory Encryption Features active: AMD SEV
+2026-12-19T19:13:42.204344+00:00 vc-conf-1 kernel: SEV: Status: SEV 
+2026-12-19T19:13:42.204840+00:00 vc-conf-1 kernel: software IO TLB: Memory encryption is active and system is using DMA bounce buffers
+2026-12-19T19:13:49.553779+00:00 vc-conf-1 google_metadata_script_runner[1386]: Metadata key("startup-script"), command("/bin/bash"): vc-startup: 19:13:49 memory encryption: Memory Encryption Features active: AMD SEV

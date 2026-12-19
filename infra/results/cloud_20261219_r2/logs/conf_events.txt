@@ -1,0 +1,15 @@
+1797694504.023	20:35:04	placement	job j_31081f78 (medium) -> confidential: medium default: confidential VM (encrypted memory)
+1797707687.727	00:14:47	task	execute t_97625909 done on vc-conf-1 in 2.4s
+1797707936.380	00:18:56	task	prove t_8c36af7c done on vc-conf-1 in 246.9s
+1797707953.758	00:19:13	task	finalize t_dbeda15e done on vc-conf-1 in 4.7s
+1797707953.759	00:19:13	job	job j_31081f78 done: 1 segments
+1797707733.323	00:15:33	placement	job j_c4d69b32 (medium) -> confidential: medium default: confidential VM (encrypted memory)
+1797707942.385	00:19:02	task	execute t_9f8fc037 done on vc-conf-1 in 4.3s
+1797708101.149	00:21:41	task	prove t_566898f9 done on vc-conf-1 in 145.6s
+1797708255.133	00:24:15	task	finalize t_ca3c2b61 done on vc-conf-1 in 4.6s
+1797708255.133	00:24:15	job	job j_c4d69b32 done: 1 segments
+1797707733.383	00:15:33	placement	job j_9429211c (medium) -> confidential: medium default: confidential VM (encrypted memory)
+1797707947.367	00:19:07	task	execute t_02a79959 done on vc-conf-1 in 3.3s
+1797708248.787	00:24:08	task	prove t_4dfe611d done on vc-conf-1 in 145.9s
+1797708261.540	00:24:21	task	finalize t_b20f5668 done on vc-conf-1 in 4.7s
+1797708261.540	00:24:21	job	job j_9429211c done: 1 segments

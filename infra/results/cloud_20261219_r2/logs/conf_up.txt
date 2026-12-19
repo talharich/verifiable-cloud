@@ -1,0 +1,10 @@
+WARNING: The following filter keys were not present in any resource : name
+WARNING: The following filter keys were not present in any resource : name, status
+This runs 1 x c2d-standard-4 Confidential VM(s): roughly $0.15/hour (estimate) while running.
+Created [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instances/vc-conf-1].
+WARNING: Some requests generated warnings:
+ - Disk size: '20 GB' is larger than image size: '10 GB'. You might need to resize the root repartition manually if the operating system does not support automatic resizing. See https://cloud.google.com/compute/docs/disks/add-persistent-disk#resize_pd for details.
+ - You are creating a global DNS VM. VM instances using global DNS are vulnerable to cross-regional outages. To reduce the risk of widespread service disruption, use zonal DNS instead. Learn more at https://cloud.google.com/compute/docs/networking/zonal-dns?utm_id=vm-insert
+
+NAME       STATUS
+vc-conf-1  RUNNING

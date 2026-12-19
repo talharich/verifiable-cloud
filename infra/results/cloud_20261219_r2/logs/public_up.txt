@@ -1,0 +1,13 @@
+== creating instance template vc-public-tpl-20261220-001250 (e2-standard-4, Spot, image ghcr.io/abdurrafay2006/vc-worker:d6dbc79b2fb0)
+Created [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261220-001250].
+WARNING: Some requests generated warnings:
+ - You are creating an instance template with global DNS attributes. VM instances using global DNS are vulnerable to cross-regional outages. To reduce the risk of widespread service disruption, use zonal DNS instead. Learn more at https://cloud.google.com/compute/docs/networking/zonal-dns?utm_id=tmpl-insert
+
+vc-public-tpl-20261220-001250
+== creating managed instance group vc-public at size 0 (no VMs, no cost yet)
+Created [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+vc-public
+vc-public: target size 0 (max 3), template vc-public-tpl-20261220-001250
+This runs 1 x e2-standard-4 Spot VM(s): roughly $0.10/hour (estimate) until resized to 0.
+Updated [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+== vc-public target size = 1

@@ -1,0 +1,32 @@
+{
+ "vms": 4,
+ "public_vm_seconds": 3520,
+ "public_vm_hours": 0.978,
+ "rate_public_usd_per_h": 0.102,
+ "public_cost_usd": 0.0997,
+ "confidential_vm_seconds": 2448,
+ "rate_confidential_usd_per_h": 0.15,
+ "confidential_cost_usd": 0.102,
+ "total_cost_usd": 0.2017,
+ "public_valid_jobs": 2,
+ "billed_usd_per_valid_public_job": 0.04987,
+ "vms_still_running": [],
+ "rate_source": "control/config.yaml rates_usd_per_hour (Google Cloud Billing Catalog, asia-south1, effective 2026-12-11)",
+ "vm_lifetime_source": "Cloud Audit Logs, compute.instances.insert/delete (last operation step)",
+ "per_proof": [
+  {
+   "pool": "confidential",
+   "machine": "c2d-standard-4 AMD SEV (GCP)",
+   "program": "agent_safety_check (1 segment)",
+   "valid_proofs": 2,
+   "prove_s_min": 145.6,
+   "prove_s_avg": 145.8,
+   "prove_s_max": 145.9,
+   "a2_worker_s_per_unit": 55.0,
+   "measured_over_a2": 2.65,
+   "rate_usd_per_h": 0.15,
+   "usd_per_proof_at_measured_s": 0.00607,
+   "usd_per_proof_at_a2_55s": 0.00229
+  }
+ ]
+}

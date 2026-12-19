@@ -1,0 +1,17 @@
+kill switch disarmed (pid 31963)
+autoscaler not running
+WARNING: The following filter keys were not present in any resource : name
+== public pool down
+== deleting every vc-* VM
+   vc-conf-1 (asia-south1-a)
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instances/vc-conf-1].
+
+=== anything billable still in project verifiable-cloud (empty = nothing):
+--- instances
+--- managed groups
+--- instance templates
+--- disks
+--- static IPs
+--- snapshots
+--- custom images
+--- forwarding rules

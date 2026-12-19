@@ -1,0 +1,5 @@
+vm,pool,rate_usd_per_h,created_utc,deleted_utc,vm_seconds,usd,note
+vc-conf-1,confidential,0.15,2026-12-19T19:13:09+00:00,2026-12-19T19:53:57+00:00,2447.5,0.10198,deleted
+vc-public-t0rt,public,0.102,2026-12-19T19:13:45+00:00,2026-12-19T19:48:57+00:00,2111.7,0.05983,deleted
+vc-public-h92r,public,0.102,2026-12-19T19:37:14+00:00,2026-12-19T19:49:00+00:00,705.3,0.01998,deleted
+vc-public-jkx0,public,0.102,2026-12-19T19:37:15+00:00,2026-12-19T19:48:58+00:00,703.5,0.01993,deleted

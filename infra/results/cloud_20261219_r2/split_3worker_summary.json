@@ -1,0 +1,44 @@
+{
+ "scenario": "split_3worker",
+ "jobs_in": 1,
+ "low_in": 1,
+ "high_in": 0,
+ "jobs_done": 1,
+ "all_valid": true,
+ "all_dev_mode_false": true,
+ "placement": {
+  "low": [
+   "public"
+  ]
+ },
+ "low_job_s_min": 528.5,
+ "low_job_s_avg": 528.5,
+ "low_job_s_max": 528.5,
+ "job_s_all": [
+  528.5
+ ],
+ "jobs": {
+  "j_c045b7db": {
+   "pool": "public",
+   "job_s": 528.5,
+   "verify": "VALID",
+   "segments": 3
+  }
+ },
+ "total_s_first_submit_to_last_done": 528.5,
+ "throughput_jobs_per_min": 0.11,
+ "public_workers_used": [
+  "vc-public-h92r",
+  "vc-public-jkx0",
+  "vc-public-t0rt"
+ ],
+ "workers_used": [
+  "vc-public-h92r",
+  "vc-public-jkx0",
+  "vc-public-t0rt"
+ ],
+ "window": [
+  1797709133.274,
+  1797709661.744
+ ]
+}

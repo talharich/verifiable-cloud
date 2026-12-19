@@ -1,0 +1,2 @@
+scenario,mode,job_id,program,cycles,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+split_1worker,real,j_e9531eee,hash_loop,1572864,low,public,done,0,0,3,vc-public-t0rt,vc-public-t0rt vc-public-t0rt vc-public-t0rt,376.1 381.9 379.3,1,1797707733.198,1797709012.381,-0.3,1279.2,VALID,dev_mode_verifier=False

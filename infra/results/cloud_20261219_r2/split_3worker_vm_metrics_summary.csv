@@ -1,0 +1,5 @@
+scenario,vm,samples,cpu_avg_pct,cpu_peak_pct,mem_peak_gib
+split_3worker,vc-conf-1,11,0.6,0.7,
+split_3worker,vc-public-h92r,11,61.4,99.8,6.24
+split_3worker,vc-public-jkx0,10,72.6,100.4,6.25
+split_3worker,vc-public-t0rt,11,64.0,100.1,6.22
