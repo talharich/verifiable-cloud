@@ -37,7 +37,7 @@ stop_bg() {
   rm -f "$ST/$1.pid"
 }
 compose_running() { (cd "$INFRA_DIR" && docker compose ps -q 2>/dev/null) | grep -q .; }
-tunnel_url() { grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$1" 2>/dev/null | head -1; }
+tunnel_url() { grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$1" 2>/dev/null | head -1 || true; }
 http_code() { curl -s -o /dev/null -m 8 -w '%{http_code}' "$@" || true; }
 link() {
   echo "OPEN: $CONSOLE_ORIGIN/?api=$(cat "$ST/api_url")&dash=$(cat "$ST/dash_url")&token=$(cat "$ST/public_token")"
@@ -75,7 +75,7 @@ PY
   start_bg bank "$BANK_LOG" env BANK_CONFIG="$ST/bank_config.json" bash -c "cd demo/bank && exec ../../.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8100"
   start_bg dashboard "$DASH_LOG" .venv/bin/streamlit run dashboard/app.py --server.port 8501 --server.headless true \
     --browser.gatherUsageStats false
-  rm -f "$TUN_API_LOG" "$TUN_DASH_LOG"
+  alive tunnel_api || rm -f "$TUN_API_LOG"; alive tunnel_dash || rm -f "$TUN_DASH_LOG"
   start_bg tunnel_api "$TUN_API_LOG" cloudflared tunnel --edge-ip-version 4 --url http://localhost:8000
   start_bg tunnel_dash "$TUN_DASH_LOG" cloudflared tunnel --edge-ip-version 4 --url http://localhost:8501
   wait_ready
