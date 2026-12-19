@@ -1,15 +1,16 @@
 """Get a proof for agent_safety_check, behind one interface with two backends.
 
-    prover = make_prover("local" | "control-api")
+    prover = make_prover("control-api" | "local")
     res = prover.prove(guest_input: bytes, on_tick=None) -> ProofResult
 
-local        The path worker/tests/e2e.sh uses, which works today: tasks pushed to Redis q:private, one vc-worker
-             (started by start_local.sh) runs them, results arrive at worker/tests/mock_control.py, blobs go
-             through vc-blob (same backend code as the worker). Input and segments are AES-256-GCM encrypted with
-             a per-job key (private pool). Keys are <pool>/jobs/<job_id>/... (contracts addition 12).
-control-api  POST /jobs to the real control plane (sensitivity high), poll GET /jobs/{id}, then
-             GET /jobs/{id}/receipt. UNTESTED until integration issue #16 (pool-first keys on the control plane)
-             is merged: until then the control plane and this worker disagree on storage keys.
+control-api  (default) POST /jobs to the real control plane (sensitivity high -> private pool), poll GET /jobs/{id},
+             then GET /jobs/{id}/receipt. The proof is made by the shared worker image (infra/demo_up.sh real:
+             vc-worker:d6dbc79b2fb0), so receipts are checked with that image's vc-verify (infra/.run/vc/) and the
+             committed guests/programs.json (= the image's IDs, issue 20).
+local        (--local) The old laptop-only path of worker/tests/e2e.sh: tasks pushed to Redis q:private, one locally
+             built vc-worker (start_local.sh) runs them, results arrive at worker/tests/mock_control.py, blobs go
+             through vc-blob. Uses the local build's IDs (guests/programs.local.json if present). Input and
+             segments are AES-256-GCM encrypted with a per-job key. Keys are <pool>/jobs/<job_id>/... (addition 12).
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ from typing import Callable, Optional
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 RUN_DIR = Path(os.environ.get("AGENT_RUN_DIR", HERE / ".run"))
-BIN = REPO / "worker" / "target" / "release"
+BIN = REPO / "worker" / "target" / "release"                 # local build (--local)
+IMAGE_VC = REPO / "infra" / ".run" / "vc"                       # vc-verify copied out of the worker image
 PROGRAM = "agent_safety_check"
 
 
@@ -41,6 +43,7 @@ class ProofResult:
     chunks: Optional[int] = None
     dev_mode: Optional[bool] = None
     steps: list = field(default_factory=list)   # (kind, seconds) per task, as the worker reported
+    job_id: str = ""             # control plane job id (control-api backend)
 
 
 def classify_rejection(err: str) -> str:
@@ -59,21 +62,31 @@ def reject_reason(err: str) -> str:
     return err.strip().splitlines()[0][:200] if err.strip() else "unknown error"
 
 
+LOCAL = False                    # set by make_prover("local"): the old laptop-only path
+
+
 def programs_json() -> Path:
-    """Same rule as start_local.sh: the local build's image IDs if present, else the committed file."""
+    """PROGRAMS_JSON if set. Default: the committed guests/programs.json (the shared image's IDs). Only with --local:
+    the local build's guests/programs.local.json if present (same rule as start_local.sh)."""
     env = os.environ.get("PROGRAMS_JSON")
     if env:
         return Path(env)
     local = REPO / "guests" / "programs.local.json"
-    return local if local.exists() else REPO / "guests" / "programs.json"
+    return local if LOCAL and local.exists() else REPO / "guests" / "programs.json"
+
+
+def vc_verify_bin() -> Path:
+    """--local: the local build's vc-verify. Default: the one from the worker image (infra/extract_verifier.sh)."""
+    return BIN / "vc-verify" if LOCAL or not (IMAGE_VC / "vc-verify").exists() else IMAGE_VC / "vc-verify"
 
 
 def vc_verify(receipt: bytes, dev: bool = False) -> tuple[bool, str]:
     """vc-verify on the agent's side, so the screen shows VALID/INVALID before the bank decides. dev=True accepts
     FAKE dev-mode receipts, exactly like the bank started by start_local.sh dev."""
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
     p = RUN_DIR / "verify.receipt"
     p.write_bytes(receipt)
-    out = subprocess.run([str(BIN / "vc-verify"), str(p), "--program", PROGRAM, "--programs", str(programs_json()), "--json"],
+    out = subprocess.run([str(vc_verify_bin()), str(p), "--program", PROGRAM, "--programs", str(programs_json()), "--json"],
                          capture_output=True, text=True,
                          env={**os.environ, "RISC0_DEV_MODE": "1"} if dev else {k: v for k, v in os.environ.items() if k != "RISC0_DEV_MODE"})
     try:
@@ -173,7 +186,7 @@ class LocalProver:
 
 
 class ControlApiProver:
-    """UNTESTED until integration issue #16 is merged (see module docstring)."""
+    """The real control plane (module docstring). Direct to the laptop's API (no tunnel, no token needed)."""
     name = "control-api"
 
     def __init__(self, url: Optional[str] = None):
@@ -191,6 +204,7 @@ class ControlApiProver:
         job = self._call("POST", "/jobs", {"program": PROGRAM, "input_b64": base64.b64encode(guest_input).decode(),
                                            "sensitivity": "high"})
         jid = job["job_id"]
+        self.last_job = jid
         while True:
             st = self._call("GET", f"/jobs/{jid}")
             if st["status"] in ("done", "failed", "cancelled"):
@@ -199,7 +213,9 @@ class ControlApiProver:
                 if on_tick:
                     on_tick()
                 time.sleep(0.2)
-        res = ProofResult(ok=False, seconds=time.time() - t0, chunks=st.get("n_segments"), dev_mode=st.get("dev_mode"))
+        dm = st.get("dev_mode")
+        res = ProofResult(ok=False, seconds=time.time() - t0, chunks=st.get("n_segments"),
+                          dev_mode=None if dm is None else bool(dm), job_id=jid)
         if st["status"] != "done":
             res.error = st.get("error") or f"job {st['status']}"
             res.why = classify_rejection(res.error)
@@ -210,4 +226,6 @@ class ControlApiProver:
 
 
 def make_prover(backend: str):
-    return LocalProver() if backend == "local" else ControlApiProver()
+    global LOCAL
+    LOCAL = backend == "local"
+    return LocalProver() if LOCAL else ControlApiProver()

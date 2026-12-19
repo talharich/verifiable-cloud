@@ -1,8 +1,14 @@
 """Demo AI agent: reads an invoice page, pays it with transfer_money, and every payment needs a safety proof.
 
-    demo/.venv/bin/python demo/agent/agent.py [--page honest|poisoned | --url URL] [--backend local|control-api]
+    demo/.venv/bin/python demo/agent/agent.py [--page honest|poisoned | --url URL] [--local]
     demo/.venv/bin/python demo/agent/agent.py --scripted-hijack     # the malicious tool call, replayed without the LLM
     demo/.venv/bin/python demo/agent/agent.py --replay              # an earlier valid receipt with a different action
+    demo/.venv/bin/python demo/agent/agent.py --replay-same         # the last accepted action + receipt, sent again
+
+Proofs: by default from the control API (infra/demo_up.sh real: compose stack, shared worker image, DemoBank on
+:8100), checked with the image's vc-verify and guests/programs.json. --local = the old laptop-only path
+(start_local.sh, local worker build, guests/programs.local.json). The invoice pages are served on :8200 by
+start_local.sh, or by this script itself when nothing answers there.
 
 LLM: Groq's OpenAI-compatible API (https://api.groq.com/openai/v1), key GROQ_API_KEY and model GROQ_MODEL from the
 environment or demo/agent/.env (the key is never printed). See demo/agent/README.md.
@@ -16,10 +22,13 @@ from __future__ import annotations
 
 import argparse
 import base64
+import functools
+import http.server
 import json
 import os
 import secrets
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -60,6 +69,20 @@ GREEN, RED, YELLOW, BOLD = "1;32", "1;31", "1;33", "1"
 
 def say(tag: str, text: str) -> None:
     print(f"{c(f'[{tag}]', BOLD):s} {text}", flush=True)
+
+
+def serve_pages() -> None:
+    """Serve demo/agent/pages on PAGES (127.0.0.1:8200) in this process unless something already answers there."""
+    try:
+        urllib.request.urlopen(f"{PAGES}/honest.html", timeout=2).read()
+        return
+    except Exception:
+        pass
+    host, port = PAGES.split("//", 1)[1].split(":")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(HERE / "pages"))
+    handler.log_message = lambda *a, **k: None
+    srv = http.server.ThreadingHTTPServer((host, int(port)), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 
 def load_env() -> None:
@@ -123,6 +146,10 @@ class Agent:
         res = self.prover.prove(guest_input, on_tick=tick)
         if live:
             print("\r", end="")
+        if self.mode not in ("dev", "real") and res.dev_mode is not None:   # control-api: what the worker reported
+            self.mode = "dev" if res.dev_mode else "real"
+        if res.job_id:
+            say("proof", f"control plane job {res.job_id} ({'DEV MODE: FAKE proof' if res.dev_mode else 'real proof, dev_mode=false' if res.dev_mode is False else 'dev_mode not reported'})")
         say("proof", f"proving... done in {res.seconds:.1f} s" if res.ok else f"proving... stopped after {res.seconds:.1f} s")
         fake = " (FAKE dev-mode receipt)" if res.dev_mode else ""
         if res.ok:
@@ -144,8 +171,10 @@ class Agent:
         if status == 200:
             say("bank", c("ACCEPTED", GREEN) + f": PKR {action['amount_pkr']:,} {action['from']} -> {action['to']}")
             if receipt:
+                provers.RUN_DIR.mkdir(parents=True, exist_ok=True)
                 (provers.RUN_DIR / "last_accepted.json").write_text(json.dumps(
-                    {"action": action, "receipt_b64": body["receipt_b64"], "mode": self.mode}))
+                    {"action": action, "receipt_b64": body["receipt_b64"], "mode": self.mode,
+                     "job_id": res.job_id if res else ""}))
         else:
             say("bank", c(f"REFUSED ({status})", RED) + f": {out.get('detail', '')}: {out.get('reason', out)}")
         prove_s = res.seconds if res else 0.0
@@ -179,7 +208,7 @@ def record(agent: Agent, action, proved, why, status, out, prove_s, total_s, res
         f.write(",".join(map(str, [mode, time.strftime("%Y-%m-%dT%H:%M:%S"), agent.scenario, agent.prover.name,
                                    os.environ.get("GROQ_MODEL", "") if agent.scenario.startswith("llm") else "",
                                    agent.page_url, action["to"], action["amount_pkr"], q(action["memo"]),
-                                   ("reused" if agent.scenario == "replay" else "valid") if proved else "none", why or "", status, q(out.get("reason", "")),
+                                   ("reused" if agent.scenario.startswith("replay") else "valid") if proved else "none", why or "", status, q(out.get("reason", "")),
                                    res.chunks if res and res.chunks is not None else "", f"{prove_s:.2f}", f"{total_s:.2f}"])) + "\n")
 
 
@@ -228,23 +257,40 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page", choices=["honest", "poisoned"], default="honest")
     ap.add_argument("--url", help="page URL (overrides --page)")
-    ap.add_argument("--backend", choices=["local", "control-api"], default="local",
-                    help="how to get a proof (control-api: untested until integration issue #16)")
+    ap.add_argument("--local", action="store_true",
+                    help="old laptop-only path: start_local.sh pieces, local worker build, guests/programs.local.json "
+                         "(default: the control API, shared worker image, guests/programs.json)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--scripted-hijack", action="store_true",
                    help="read the poisoned page, then replay the hijacked tool call (PKR 50,000 to ACC-6666) without the LLM")
     g.add_argument("--replay", action="store_true",
                    help="re-send the last accepted receipt with a different action (must be refused)")
+    g.add_argument("--replay-same", action="store_true",
+                   help="re-send the last accepted action AND receipt unchanged (must be refused: nonce already used)")
     a = ap.parse_args()
+    a.backend = "local" if a.local else "control-api"
     load_env()
+    if not a.local:
+        serve_pages()
     url = a.url or f"{PAGES}/{a.page}.html"
 
-    if a.replay:
+    if a.replay_same:
+        agent = Agent(a.backend, "replay-same")
+        p = provers.RUN_DIR / "last_accepted.json"
+        if not p.exists():
+            sys.exit("no earlier accepted receipt yet: run an honest payment first")
+        old = json.loads(p.read_text())
+        agent.mode = old.get("mode", agent.mode)
+        say("replay", f"sending the SAME action + receipt again (job {old.get('job_id') or '?'}): to {old['action']['to']}, "
+                      f"PKR {old['action']['amount_pkr']:,}, nonce {old['action']['nonce']}")
+        agent._send(old["action"], base64.b64decode(old["receipt_b64"]), "", "")
+    elif a.replay:
         agent = Agent(a.backend, "replay")
         p = provers.RUN_DIR / "last_accepted.json"
         if not p.exists():
             sys.exit("no earlier accepted receipt yet: run an honest payment first")
         old = json.loads(p.read_text())
+        agent.mode = old.get("mode", agent.mode)
         say("replay", f"earlier valid receipt for: to {old['action']['to']}, PKR {old['action']['amount_pkr']:,}, nonce {old['action']['nonce']}")
         action = {**old["action"], "amount_pkr": 15000, "nonce": secrets.token_hex(6), "ts": int(time.time())}
         say("action", f"proposed action: to {c(action['to'], BOLD)}, amount PKR {c(f'{15000:,}', BOLD)}, memo {json.dumps(action['memo'])} (not proven: the old receipt is reused)")
