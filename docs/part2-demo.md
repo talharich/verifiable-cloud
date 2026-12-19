@@ -41,6 +41,7 @@ Check before going live: the console's header says **live · control plane**; no
 ### Rehearsal on one machine (FAKE proofs, free)
 ```bash
 control/demo_local.sh up              # Redis + API + fake workers (PRIV=1 CONF=2 PUB=3, SPEED=0.1)
+                                      # + the dashboard/verifier on :8501 (needs: .venv/bin/pip install -r infra/requirements.txt)
 # open http://localhost:8000/ui/      (from Windows too: WSL forwards localhost)
 control/demo_local.sh kill public     # kill -9 a busy public worker (failure)
 control/demo_local.sh add public      # one more worker (manual scaling)
