@@ -158,10 +158,10 @@
     <div class="card">
       <div class="card-h"><h2>Provider view</h2><span class="hint">edit the prices to match your Assignment 2 model</span></div>
       <div class="form compact">
-        <label>Price per segment, low (USD) <input id="p-low" type="number" step="0.0005" value="0.004"></label>
-        <label>Price per segment, medium (USD) <input id="p-medium" type="number" step="0.0005" value="0.008"></label>
-        <label>Price per segment, high (USD) <input id="p-high" type="number" step="0.0005" value="0.012"></label>
-        <label>Fixed cost per month (USD) <input id="p-fixed" type="number" step="1" value="30"><small>control plane VM, Redis, storage (assumption)</small></label>
+        <label>Price per segment, low (USD) <input id="p-low" type="number" step="0.0005" min="0" placeholder="from Assignment 2"></label>
+        <label>Price per segment, medium (USD) <input id="p-medium" type="number" step="0.0005" min="0" placeholder="from Assignment 2"></label>
+        <label>Price per segment, high (USD) <input id="p-high" type="number" step="0.0005" min="0" placeholder="from Assignment 2"></label>
+        <label>Fixed cost per month (USD) <input id="p-fixed" type="number" step="1" min="0" placeholder="from Assignment 2"><small>control plane VM, Redis, storage</small></label>
       </div>
       <div id="provider"></div>
     </div>

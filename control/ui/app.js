@@ -475,7 +475,11 @@ function renderEcon(e) {
   const unit = e.jobs ? margin / e.jobs : 0;
   const revJob = e.jobs ? revenue / e.jobs : 0;
   const breakeven = unit > 0 ? Math.ceil(fixed / unit) : null;
-  $("#provider").innerHTML = e.jobs ? `
+  const priced = price.low > 0 || price.medium > 0 || price.high > 0;
+  if (e.jobs && !priced) {
+    $("#provider").innerHTML = `<div class="empty">Enter your prices per segment (Assignment 2) to see revenue, margin and break-even
+      for these ${num(e.jobs)} jobs (measured cost ${usd(e.total_usd)}).</div>`;
+  } else $("#provider").innerHTML = e.jobs ? `
     <div class="kpis">
       <div class="kpi"><span>revenue (these jobs)</span><b>${usd(revenue)}</b></div>
       <div class="kpi"><span>infrastructure cost</span><b>${usd(e.total_usd)}</b></div>
@@ -498,7 +502,7 @@ function renderEcon(e) {
     ${tiers.map(([k, v]) => {
       const pj = (v.segments / v.jobs) * (price[k] || 0);
       const alt = k === "low" ? own.private : own.confidential;   // a secret job needs at least a confidential VM
-      return `<tr><td><span class="tag ${k}">${k}</span></td><td class="r">${secs(v.mean_seconds)}</td><td class="r">${usd(pj)}</td><td class="r">${usd(v.cost_per_job_usd)}</td>
+      return `<tr><td><span class="tag ${k}">${k}</span></td><td class="r">${secs(v.mean_seconds)}</td><td class="r">${pj > 0 ? usd(pj) : "–"}</td><td class="r">${usd(v.cost_per_job_usd)}</td>
         <td class="r">${usd(alt, 2)}</td><td class="r">${pj > 0 ? num(Math.floor(alt / pj)) + " jobs/mo" : "–"}</td></tr>`;
     }).join("")}</tbody></table>
     <p class="note">Alternative: renting one always-on 4 vCPU prover VM (${hours} h/month at the on-demand rate; a confidential VM for secret

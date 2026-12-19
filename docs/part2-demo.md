@@ -17,8 +17,8 @@ Tabs can be bookmarked: `/ui/#live`, `/ui/#load`, `/ui/#econ`.
 
 **Real demo (compose + GCP pools).** Bring the stack up as usual (`infra/up.sh`). The console is already in the
 `control-api` container (it mounts `control/`): open `http://localhost:8000/ui/`. For the `agent_safety_check` and
-`fraud_check` programs the console needs the models in `guests/`; add `- ../guests:/app/guests:ro` to the
-`control-api` volumes in `infra/docker-compose.yml` (Part 3), else those two show "not available here" and only
+`fraud_check` programs the console needs the models in `guests/`; Part 3 (Rafay) needs to add `- ../guests:/app/guests:ro` to the
+`control-api` volumes in `infra/docker-compose.yml` (requested in the PR; not edited here), else those two show "not available here" and only
 `hash_loop` (or an uploaded input file) can be submitted.
 
 **Rehearsal on one machine (FAKE proofs).**
@@ -67,7 +67,8 @@ rehearsal numbers in the report**; run the Workload tab again with real workers 
 
 **5. Economics (3.5), 2 min, tab 3**
 - Measured cost of what was just run (busy seconds × all-in rate), per pool and per job.
-- Provider view: type in the Assignment 2 prices per segment and the fixed monthly cost → revenue, margin,
+- Provider view: type in the Assignment 2 prices per segment and the fixed monthly cost (the fields start
+  empty: the console never makes up a price) → revenue, margin,
   break-even jobs/month, profit at 100 … 100,000 jobs/month.
 - Customer view: price per job vs renting one always-on prover VM (730 h on-demand); "cheaper below" N jobs/month.
 - "Same work, other placements": hybrid vs all-public (cheapest, but exposes secret inputs) vs all-confidential vs all-private.
