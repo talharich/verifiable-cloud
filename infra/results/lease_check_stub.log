@@ -1,0 +1,26 @@
+13:36:08 === lease check (STUB, local, plumbing only): orphan_grace_s 20, watchdog every 5 s, heartbeat expiry 15 s
+13:36:10 [a] t_68d9146b taken by stub-lease-a1; kill -9 in 2 s
+13:36:12 [a] DB status at kill: running
+13:38:12 [a] NOT requeued within 120 s
+13:38:12 [a] done after 120.1 s from the kill, by stub-lease-a2, attempt 2
+13:38:28 [a'] t_2599629d LPOPed (taken, worker died before any heartbeat); worker stub-lease-a3 started
+13:38:28 [a'] DB status at kill: queued
+13:40:28 [a'] NOT requeued within 120 s
+13:40:28 [a'] done after 120.2 s from the kill, by stub-lease-a3, attempt 2
+13:40:47 [b] t_b087e40a running on stub-lease-b; kill -9 and restart under the same id
+13:40:47 [b] DB status at kill: running
+13:42:47 [b] NOT requeued within 120 s
+13:42:47 [b] done after 120.0 s from the kill, by stub-lease-b, attempt 2
+13:42:47 === workers stopped
+# CORRECTION: the "NOT requeued within 120 s" lines above are a bug in the check script (a spare worker
+# takes the requeued task from q:public at once, so polling the queue never saw it). Times below are from
+# the control plane's own event table (vc.db), kill times from the lines above (1 s resolution):
+13:36:26.58 lease requeued execute t_68d9146b (attempt 2): heartbeat of stub-lease-a1 expired
+13:36:56.61 task execute t_68d9146b done on stub-lease-a2 in 30.0s
+13:38:52.10 lease requeued execute t_2599629d (attempt 2): taken from the queue by a worker that died before its first heartbeat
+13:39:22.13 task execute t_2599629d done on stub-lease-a3 in 30.0s
+13:41:12.58 lease requeued execute t_b087e40a (attempt 2): stub-lease-b is alive but no longer holds it (now idle; restarted?)
+13:41:42.61 task execute t_b087e40a done on stub-lease-b in 30.0s
+# a  kill 13:36:12 -> requeued +14.6 s, done +44.6 s (30 s stub task)
+# a' pop  13:38:28 -> requeued +24.1 s, done +54.1 s
+# b  kill 13:40:47 -> requeued +25.6 s, done +55.6 s   (was: full 450 s prove lease / 30 s execute lease)

@@ -1,0 +1,8 @@
+{
+  "certified_model_hash": "ee84bc1305ba10e5b31966c4ab6e96dc4751eb52cf0bf40ec4cd0e9f17b6cc39",
+  "certified_policy_hash": "29ec5fd1e37da7e1bf2c1058205d567972e0b69490ccb81b01fc67d065332c86",
+  "program": "agent_safety_check",
+  "vc_verify": "../../infra/.run/vc/vc-verify",
+  "programs_json": "../../infra/.run/vc/programs.json",
+  "db": "bank.db"
+}

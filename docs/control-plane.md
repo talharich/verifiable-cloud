@@ -39,10 +39,10 @@ Config: `control/config.yaml`, or the file named by `VC_CONFIG` (compose uses th
 
 | kind | reads | writes |
 | --- | --- | --- |
-| execute | `input_key` | `jobs/<job>/seg/<i>.bin` for i = 0..N-1, and the journal to `output_key` |
+| execute | `input_key` | `<pool>/jobs/<job>/seg/<i>.bin` for i = 0..N-1, and the journal to `output_key` (= `<pool>/jobs/<job>/journal.bin`) |
 | prove | `segment_key` | the receipt to `output_key` |
 | join | `left_key`, `right_key` | the joined receipt to `output_key` |
-| finalize | the root receipt from `input_key`, the journal from `jobs/<job>/journal.bin` (contracts addition 5) | the final receipt to `output_key` |
+| finalize | the root receipt from `input_key`, the journal from `<pool>/jobs/<job>/journal.bin` (contracts additions 5 and 12) | the final receipt to `output_key` |
 
 ## Task result (contract 3), `POST /tasks/{task_id}/done`
 
@@ -57,11 +57,15 @@ Config: `control/config.yaml`, or the file named by `VC_CONFIG` (compose uses th
 
 ## Leases and retries
 
-The watchdog checks every 5 s. A running task is requeued when its worker's heartbeat expires, when its worker is alive but its heartbeat no longer names the task (restarted under the same id) for `orphan_grace_s` (20 s), or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails: its other open tasks are marked failed and removed from the queue, its key is deleted and its objects are removed. Results that arrive later for a failed or cancelled job are ignored.
+The watchdog checks every 5 s. A running task is requeued when its worker's heartbeat expires, when its worker is alive but its heartbeat no longer names the task (restarted under the same id) for `orphan_grace_s` (20 s), or when it runs past 3x its expected time (execute 10 s, prove 150 s, join 25 s, finalize 5 s; `expected_seconds` in config.yaml). After 3 attempts the job fails: its other open tasks are marked failed and removed from the queue, its key is deleted and its objects are removed. Results that arrive later for a failed or cancelled job are ignored. An `ok` execute result without a usable segment count (a whole number 1..`max_segments`) counts as a failed attempt in the same way (integration issue 19).
 
 ## Object keys
 
-Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K; the only backend vc-worker has today) or `s3` (the compose MinIO at port 9000, bucket `vc-blobs`, credentials from `infra/.env`). Keys: `jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`. When a job finishes, only `receipt.bin` and `journal.bin` are kept.
+Storage is `blob_backend: local` (a folder shared with the worker as its `BLOB_DIR`, key K = file <blob_dir>/K) or `s3` (the compose MinIO at port 9000, bucket `vc-blobs`, credentials from `infra/.env`).
+
+Every key starts with the job's pool (contracts addition 12, integration issue 16): `<pool>/jobs/<job>/input.bin`, `seg/<i>.bin`, `rcpt/<i>.bin` or `rcpt/<lo>-<hi>.bin`, `journal.bin`, `receipt.bin`, e.g. `public/jobs/j_12/seg/3.bin`. A job's tasks all run in `job.pool`, so one prefix per job, and a storage user can be limited to its pool's prefix (`vc-blobs/<pool>/*`). The control plane refuses to build keys from a pool that is not private/confidential/public or a job id that is not a plain name. When a job finishes, only `receipt.bin` and `journal.bin` are kept; cancel and failure delete the whole `<pool>/jobs/<job>/` prefix.
+
+Upgrading: jobs started before this layout keep their old `jobs/<job>/...` keys and are not understood by a worker that builds `<pool>/...` keys. Let running jobs finish (or cancel them) before switching the control plane and the workers together. Finished jobs are fine: their receipt and journal keys are stored in the `job` row.
 
 ## For the autoscaler
 
@@ -82,3 +86,9 @@ SQLite database `control/vc.db` (compose: `infra/.run/control-data/vc.db`), with
 | low | public | confidential, then private, if the public queue has 20 or more tasks and that pool has an idle worker | none |
 
 A job is placed once, when it is submitted, and all of its tasks stay in that pool.
+
+Demo console: `GET /ui/` (plain HTML/JS in `control/ui/`) over read-only `/api/*` endpoints in `control/ui_api.py` (overview, jobs, task graph, events, economics) and `POST /api/demo/submit`, which builds guest inputs (`control/demo_inputs.py`, same bytes as `bench/make_inputs.py`). Run sheet: `docs/part2-demo.md`.
+
+Console from another origin (e.g. a Vercel link): open the page with `?api=<control API address>`, e.g. `https://<console>/?api=https://xyz.trycloudflare.com` (a trailing slash is removed); every console call then goes to that address, and the page header shows which API it is talking to. Without the parameter it calls its own server, as at `localhost:8000/ui/`. The browser only allows those calls if the control API lists the page's origin in `VC_CORS_ORIGINS`: comma-separated origins, exact scheme + host + port, no path (e.g. `VC_CORS_ORIGINS=https://vc-console.vercel.app,http://localhost:5500`). Empty or unset (the default): no CORS middleware at all, so behaviour is unchanged. Compose passes it to `control-api` from `infra/.env` (empty by default). The verifier links go to the Streamlit dashboard on port 8501 of the page's own host, or to `?dash=<dashboard address>` if given.
+
+CORS does not stop anyone calling the API directly, so requests through a public tunnel are locked (`control/public_guard.py`). A request is treated as coming through a tunnel if it carries a proxy header (`Cf-Connecting-Ip`, `Cf-Ray`, `X-Forwarded-For` or `Forwarded`), which the laptop, the compose services and the Tailscale workers never send. Such a request may load `/` and `/ui/...`, and call only the console's routes (`GET /api/*`, `POST /api/demo/submit|bank`, `GET /jobs/{id}/receipt`, `POST /jobs/{id}/cancel`, `POST /admin/mode/{mode}`), with the header `x-vc-token` equal to `VC_PUBLIC_TOKEN` (401 otherwise). Every other route is refused through a tunnel (403), and with `VC_PUBLIC_TOKEN` empty or unset all of the console's routes are refused too. The console sends the token it was opened with (`?token=`, kept in the tab's sessionStorage and removed from the address bar). Direct requests are not checked. Steps: `docs/part2-demo.md`, "Public link".

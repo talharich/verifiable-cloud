@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # Delete everything billable this project created, then prove what is left.
 #   infra/teardown.sh [--local]     --local also runs `docker compose down` on the laptop
-# Order: stop the autoscaler (so it can't scale back up), delete MIG vc-public + templates,
+# Order: disarm the kill switch, stop the autoscaler (so it can't scale back up), delete MIG vc-public + templates,
 # delete every vc-* VM in any zone, then list every billable resource still in the project.
 set -uo pipefail
 source "$(dirname "$0")/lib.sh"; load_env
 
-pidf="$INFRA_DIR/.run/autoscaler.pid"
-if [[ -f "$pidf" ]] && kill -0 "$(cat "$pidf")" 2>/dev/null; then
-  echo "== stopping autoscaler (pid $(cat "$pidf"))"; kill "$(cat "$pidf")"; sleep 1
-fi
-rm -f "$pidf"
+# kill switch first (unless it is the one running this teardown), so it can't fire later
+[[ "${VC_KILL_SWITCH_FIRING:-0}" == 1 ]] || "$INFRA_DIR/kill_switch.sh" disarm
+"$INFRA_DIR/autoscaler/run.sh" stop || echo "WARNING: autoscaler still running; teardown continues" >&2
 
 "$INFRA_DIR/gcp/public_pool.sh" down
 

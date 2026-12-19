@@ -37,7 +37,7 @@ def run(msg):
         data = dec(k, infra.get(msg["input_key"]))
         n = args.segments or (len(data) % 8) + 1
         for i in range(n):
-            infra.put(f"jobs/{msg['job_id']}/seg/{i}.bin", enc(k, data + bytes([i])))
+            infra.put(f"{msg['pool']}/jobs/{msg['job_id']}/seg/{i}.bin", enc(k, data + bytes([i])))   # addition 12
         infra.put(msg["output_key"], b"journal:" + hashlib.sha256(data).digest())
         out = {"segments": n, "cycles": n * 2 ** 19}
     elif kind == "prove":
@@ -47,7 +47,7 @@ def run(msg):
         both = infra.get(msg["left_key"]) + infra.get(msg["right_key"])
         infra.put(msg["output_key"], hashlib.sha256(both).digest())
     elif kind == "finalize":
-        journal = infra.get(f"jobs/{msg['job_id']}/journal.bin")      # same as vc-worker
+        journal = infra.get(f"{msg['pool']}/jobs/{msg['job_id']}/journal.bin")      # same as vc-worker
         infra.put(msg["output_key"], b"RECEIPT" + infra.get(msg["input_key"]) + journal)
     return out
 
@@ -63,13 +63,25 @@ def main():
         t0, out, err = time.time(), {}, None
         try: out = run(msg)
         except Exception as e: err = repr(e)
-        httpx.post(f"{CFG['api_url']}/tasks/{msg['task_id']}/done", timeout=10, json={
+        report(msg, {
             "task_id": msg["task_id"], "status": "error" if err else "ok", "worker_id": WID,
             "pool": args.pool, "started_at": t0, "ended_at": time.time(),
             "output_key": msg.get("output_key"), "segments": out.get("segments"),
             "cycles": out.get("cycles"), "error": err,
             "dev_mode": True})                         # fake proofs, so never mistaken for real ones
         state.update(state="idle", task_id=None); beat()
+
+def report(msg, body, tries=6):
+    """Like vc-worker's report(): retry while the control plane is unreachable (e.g. restarting), then
+    give up without dying. A lost result is not lost work: the lease watchdog requeues a running task
+    whose worker no longer names it. A duplicate result is ignored by the control plane."""
+    for attempt in range(1, tries + 1):
+        try:
+            httpx.post(f"{CFG['api_url']}/tasks/{msg['task_id']}/done", timeout=10, json=body).raise_for_status()
+            return
+        except httpx.HTTPError as e:
+            print(f"{WID}: report {msg['task_id']} attempt {attempt} failed: {e!r}")
+            time.sleep(min(attempt, 5))
 
 if __name__ == "__main__":
     main()

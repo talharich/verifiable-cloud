@@ -1,0 +1,53 @@
+# DEV MODE (RISC0_DEV_MODE=1): FAKE proofs, logic only. Not a result: no timings from this file go anywhere.
+# 2026-12-18, local compose, image ghcr.io/abdurrafay2006/vc-worker:d6dbc79b2fb0 (worker/ + guests/ = main 49a6d7b),
+# BLOB_BACKEND=s3 (compose MinIO), each worker as its own pool's Redis user AND MinIO user:
+#   compose worker (vc-private), vc-conf-local1 (vc-confidential), vc-public-local1 (vc-public). Control API as MinIO root.
+# hash_loop input = 400 loops (4 segments at po2 19); fraud_check / agent_safety_check inputs from bench/make_inputs.py (main).
+02:12:08 === DEV MODE (FAKE proofs, logic only) e2e, image ghcr.io/abdurrafay2006/vc-worker:d6dbc79b2fb0
+02:12:13 submitted hash_loop high -> j_af444dad pool private
+02:12:13 submitted fraud_check high -> j_cb998727 pool private
+02:12:13 submitted agent_safety_check high -> j_651a6885 pool private
+02:12:13 submitted hash_loop medium -> j_a6a12856 pool confidential
+02:12:13 submitted hash_loop low -> j_c826a399 pool public
+02:12:14 j_c826a399: done {'queued': 0, 'running': 0, 'done': 9, 'failed': 0, 'cancelled': 0}
+02:12:14 j_a6a12856: done {'queued': 0, 'running': 0, 'done': 9, 'failed': 0, 'cancelled': 0}
+02:12:14 j_af444dad: done {'queued': 0, 'running': 0, 'done': 9, 'failed': 0, 'cancelled': 0}
+02:12:14 j_cb998727: done {'queued': 0, 'running': 0, 'done': 3, 'failed': 0, 'cancelled': 0}
+02:12:14 j_651a6885: done {'queued': 0, 'running': 0, 'done': 3, 'failed': 0, 'cancelled': 0}
+02:12:15 hash_loop           high   private      j_af444dad done  segs=4 job.dev_mode=True (object list: see below)
+02:12:15    vc-verify: {"dev_mode_verifier": true, "image_id": "32b35ca5aa7b7de223944a4a4e438d7321d67a275c3a2f255751e523c7629353", "journal_hex": "90010000d2000000110000005d0000006a000000a3000000620000001f000000320000003f0000002b0000006600000047000000f2000000870000003e0000004600000028000000e20000008d000000c80000004e0000000500000
+02:12:16 fraud_check         high   private      j_cb998727 done  segs=1 job.dev_mode=True (object list: see below)
+02:12:16    vc-verify: {"dev_mode_verifier": true, "image_id": "0b48e36557b207c08f3431ed5cfbff3c732d93c30f5a9f328c308fbe8d5aaa4e", "journal_hex": "ad0000003300000023000000f10000005d000000720000009f000000890000004900000022000000e400000028000000360000000b000000c10000005f000000860000000f0000009d0000001c000000a8000000a4000000bd00000
+02:12:16 agent_safety_check  high   private      j_651a6885 done  segs=1 job.dev_mode=True (object list: see below)
+02:12:16    vc-verify: {"dev_mode_verifier": true, "image_id": "d961ff4bf4b245702845733267f2bf9c089be508053c55e9f953606a258d07ae", "journal_hex": "4c000000a4000000d2000000520000009800000015000000b20000008e0000008a000000d3000000860000007d000000b0000000fb000000e40000000f00000057000000e900000029000000670000009c000000940000007200000
+02:12:16 hash_loop           medium confidential j_a6a12856 done  segs=4 job.dev_mode=True (object list: see below)
+02:12:16    vc-verify: {"dev_mode_verifier": true, "image_id": "32b35ca5aa7b7de223944a4a4e438d7321d67a275c3a2f255751e523c7629353", "journal_hex": "90010000d2000000110000005d0000006a000000a3000000620000001f000000320000003f0000002b0000006600000047000000f2000000870000003e0000004600000028000000e20000008d000000c80000004e0000000500000
+02:12:16 hash_loop           low    public       j_c826a399 done  segs=4 job.dev_mode=True (object list: see below)
+02:12:16    vc-verify: {"dev_mode_verifier": true, "image_id": "32b35ca5aa7b7de223944a4a4e438d7321d67a275c3a2f255751e523c7629353", "journal_hex": "90010000d2000000110000005d0000006a000000a3000000620000001f000000320000003f0000002b0000006600000047000000f2000000870000003e0000004600000028000000e20000008d000000c80000004e0000000500000
+02:12:16 issue 8: processing:<id> lists seen non-empty while tasks ran: ['processing:private-dcf8f81545d4-1', 'processing:vc-conf-local1', 'processing:vc-public-local1']
+02:12:16 vc-public-local1 log lines: 22, NOPERM/AccessDenied/403 lines: 0; first: [1797541929.237] vc-worker vc-public-local1 listening on q:public (dev_mode=true, blobs=s3:http://minio:9000/vc-blobs, control=http://control-api:8000)
+02:12:16 vc-conf-local1 log lines: 22, NOPERM/AccessDenied/403 lines: 0; first: [1797541929.615] vc-worker vc-conf-local1 listening on q:confidential (dev_mode=true, blobs=s3:http://minio:9000/vc-blobs, control=http://control-api:8000)
+
+# decoded outputs (extracted vc-verify, RISC0_DEV_MODE=1: accepts FAKE receipts)
+fraud_check j_cb998727: VALID kind    : FAKE (dev mode) output  : {"flagged":101,"model_hash":"ad3323f15d729f894922e428360bc15f860f9d1ca8a4bdb2df865bce4d61a949","transactions":498} 
+agent_safety_check j_651a6885: VALID kind    : FAKE (dev mode) output  : {"action_hash":"4ca4d2529815b28e8ad3867db0fbe40f57e929679c9472db0ae3c11b880740da","approve":true,"model_hash":"ee84bc1305ba10e5b31966c4ab6e96dc4751eb52cf0bf40ec4cd0e9f17b6cc39","policy_hash":"29ec5fd1e37da7e1bf2c1058205d567972e0b69490ccb81b01fc67d065332c86",
+hash_loop j_af444dad: VALID kind    : FAKE (dev mode) output  : {"hash":"d2115d6aa3621f323f2b6647f2873e4628e28dc84e0533740d8981e9e59a293e","loops":400} 
+
+# objects left in vc-blobs after the jobs (mc ls -r as root): only receipt + journal, every key <pool>/jobs/<job>/
+confidential/jobs/j_a6a12856/journal.bin
+confidential/jobs/j_a6a12856/receipt.bin
+private/jobs/j_651a6885/journal.bin
+private/jobs/j_651a6885/receipt.bin
+private/jobs/j_af444dad/journal.bin
+private/jobs/j_af444dad/receipt.bin
+private/jobs/j_cb998727/journal.bin
+private/jobs/j_cb998727/receipt.bin
+public/jobs/j_c826a399/journal.bin
+public/jobs/j_c826a399/receipt.bin
+
+# issue 18: finalize message of t_8666c30c (job j_af444dad, already done) pushed again to q:private
+worker: private/jobs/j_af444dad/receipt.bin already exists and is valid (checked in 0.002s): skipping the work
+worker: ok in 0.01s -> private/jobs/j_af444dad/receipt.bin (existing, skipped)
+control-api: POST /tasks/t_8666c30c/done 200 OK; job stays done, 9 tasks done
+
+# issue 4: tasks of these 5 jobs by dev_mode: [(1, 33)] (all 33 report dev_mode true); every job dev_mode True

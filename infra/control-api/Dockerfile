@@ -1,7 +1,9 @@
 # Runs Part 2's control plane (control/, mounted read-only at /app/control) in compose.
-# Part 2 ships no Dockerfile; dependencies are the ones docs/part2-status-and-integration.md lists.
+# Dependencies: Part 2's pinned control/requirements.txt (compose passes control/ as the extra build
+# context "control"), so compose runs exactly the versions Eisha tested.
 FROM python:3.12-slim
-RUN pip install --no-cache-dir fastapi "uvicorn[standard]" sqlmodel redis boto3 cryptography httpx pyyaml \
+COPY --from=control requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     && useradd --uid 10001 --create-home vc \
     && mkdir -p /app /blobs /data && chown 10001 /blobs /data
 WORKDIR /app

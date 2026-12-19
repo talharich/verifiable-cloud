@@ -19,6 +19,7 @@ for a in "$@"; do
   esac
 done
 mkdir -p "$INFRA_DIR/.run"
+gcloud_login_check || exit 1
 
 echo "=== 1/4 private pool (docker compose)"
 docker info >/dev/null 2>&1 || { echo "Docker is not running (start Docker Desktop; WSL integration on)" >&2; exit 1; }
@@ -43,13 +44,7 @@ fi
 
 if ((AUTOSCALER)); then
   echo "=== 4/4 autoscaler"
-  if [[ -f "$INFRA_DIR/.run/autoscaler.pid" ]] && kill -0 "$(cat "$INFRA_DIR/.run/autoscaler.pid")" 2>/dev/null; then
-    echo "already running (pid $(cat "$INFRA_DIR/.run/autoscaler.pid"))"
-  else
-    nohup "$PY" "$INFRA_DIR/autoscaler/autoscaler.py" "${AS_FLAGS[@]}" >>"$INFRA_DIR/.run/autoscaler.log" 2>&1 &
-    echo $! >"$INFRA_DIR/.run/autoscaler.pid"
-    echo "started (pid $!), log: infra/.run/autoscaler.log"
-  fi
+  "$INFRA_DIR/autoscaler/run.sh" start "${AS_FLAGS[@]}" || echo "autoscaler not started (see above)"
 else
   echo "=== 4/4 autoscaler skipped"
 fi

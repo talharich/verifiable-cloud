@@ -12,9 +12,14 @@ name: vc
 services:
   redis:
     image: redis:7.4-alpine
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}",
-              "--appendonly", "no", "--save", ""]
+    # one Redis user per pool (INTEGRATION_ISSUES #17): redis/start.sh writes the ACL file and starts redis
+    entrypoint: ["sh", "/vc/start.sh"]
+    volumes: ["./redis/start.sh:/vc/start.sh:ro"]
     environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in infra/.env}
+      REDIS_PASSWORD_PRIVATE: ${REDIS_PASSWORD_PRIVATE:?set REDIS_PASSWORD_PRIVATE in infra/.env}
+      REDIS_PASSWORD_CONFIDENTIAL: ${REDIS_PASSWORD_CONFIDENTIAL:?set REDIS_PASSWORD_CONFIDENTIAL in infra/.env}
+      REDIS_PASSWORD_PUBLIC: ${REDIS_PASSWORD_PUBLIC:?set REDIS_PASSWORD_PUBLIC in infra/.env}
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     ports: ["0.0.0.0:6379:6379"]
     healthcheck:
@@ -45,7 +50,8 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # One-shot: creates the bucket, then exits 0.
+  # One-shot: creates the bucket and one MinIO user per pool limited to <bucket>/<pool>/* (#16),
+  # then exits 0. See minio/init.sh.
   minio-init:
     image: cgr.dev/chainguard/minio-client@sha256:968e5d0384070b670a1042207aed7f86eece5fb9e0f7cb5cfa81c9decb6b60e3
     depends_on:
@@ -54,11 +60,12 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+      MINIO_SECRET_PRIVATE: ${MINIO_SECRET_PRIVATE:?set MINIO_SECRET_PRIVATE in infra/.env}
+      MINIO_SECRET_CONFIDENTIAL: ${MINIO_SECRET_CONFIDENTIAL:?set MINIO_SECRET_CONFIDENTIAL in infra/.env}
+      MINIO_SECRET_PUBLIC: ${MINIO_SECRET_PUBLIC:?set MINIO_SECRET_PUBLIC in infra/.env}
       HOME: /tmp
-    entrypoint: ["/usr/bin/bash", "-c"]
-    command:
-      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null &&
-        mc mb --ignore-existing "local/$$MINIO_BUCKET" && echo "bucket $$MINIO_BUCKET ready"
+    volumes: ["./minio/init.sh:/vc/init.sh:ro"]
+    entrypoint: ["/usr/bin/bash", "/vc/init.sh"]
     restart: "no"
 
   # Control API (Part 2, Eisha): control/main.py, run unchanged from the mounted control/ folder.
@@ -66,14 +73,26 @@ services:
   # plus the values below (run it before `docker compose up`; up.sh does). DB: infra/.run/control-data/vc.db.
   # Port 8000 (Eisha's laptop used 8001 only because 8000 was taken there; Windows Firewall allows 8000).
   control-api:
-    build: ./control-api
+    build:
+      context: ./control-api
+      additional_contexts:
+        control: ../control          # for control/requirements.txt (Part 2's pinned versions)
     environment:
       VC_CONFIG: /config/control.yaml
+      # Optional CORS for the console served elsewhere (e.g. Vercel, ?api=<this API>): comma-separated origins.
+      # Empty (default) = no CORS middleware, unchanged behaviour. docs/control-plane.md.
+      VC_CORS_ORIGINS: ${VC_CORS_ORIGINS:-}
+      # Access token for requests through a public tunnel (control/public_guard.py). Empty = refused.
+      VC_PUBLIC_TOKEN: ${VC_PUBLIC_TOKEN:-}
+      # DemoBank (demo/bank, run on the host): the demo console forwards transfers there.
+      VC_BANK_URL: ${BANK_URL_FOR_CONTROL:-http://host.docker.internal:8100}
     volumes:
       - ../control:/app/control:ro
+      - ../guests:/app/guests:ro         # safety + fraud models, so the demo console can build those inputs
       - ./.run/control.yaml:/config/control.yaml:ro
       - ./.run/control-data:/data
       - worker-blobs:/blobs
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["0.0.0.0:8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/metrics', timeout=3)"]
@@ -92,16 +111,20 @@ services:
     image: ${WORKER_IMAGE:?set WORKER_IMAGE in infra/.env}
     command: ["--pool", "private"]
     environment:
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_URL: redis://vc-private:${REDIS_PASSWORD_PRIVATE}@redis:6379/0   # private pool user only (#17)
       # Default: the control API running in WSL/Windows on port 8000.
       CONTROL_URL: ${CONTROL_URL_FOR_WORKERS:-http://control-api:8000}
       RISC0_DEV_MODE: ${RISC0_DEV_MODE:-0}
       STUB_TASK_SECONDS: ${STUB_TASK_SECONDS:-5}
-      # The real worker's blob store is a local folder (S3 backend is still a TODO in worker/README.md).
-      # The private workers and the control API share one volume, so all see the same blobs.
-      BLOB_DIR: /blobs
+      # Blobs in the compose MinIO (worker/src/blob.rs), as the private pool's MinIO user, which can only
+      # get/put vc-blobs/private/* (#16). BLOB_BACKEND=local (+ the shared volume) is the old fallback; the
+      # control API must use the same backend (make_control_config.py reads BLOB_BACKEND too).
+      BLOB_BACKEND: ${BLOB_BACKEND:-s3}
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: ${MINIO_BUCKET:-vc-blobs}
+      AWS_ACCESS_KEY_ID: vc-private
+      AWS_SECRET_ACCESS_KEY: ${MINIO_SECRET_PRIVATE:?set MINIO_SECRET_PRIVATE in infra/.env}
+      BLOB_DIR: /blobs
     volumes: ["worker-blobs:/blobs"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:

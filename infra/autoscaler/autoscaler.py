@@ -9,6 +9,13 @@ Every --interval seconds (default 10):
   confidential: same rule, applied by starting/stopping vc-conf-1..N (min 0, max CONF_MAX_WORKERS)
   vCPU limit:   public + confidential vCPUs <= GLOBAL_CPU_CAP - 4 (confidential is decided first,
                 because medium jobs may never fall back to public; public gets what is left)
+  scale-down:   NEVER a blind resize. Only VMs whose worker is idle (or has no heartbeat yet) are removed,
+                BY NAME: public with `instance-groups managed delete-instances vc-public --instances=...`,
+                confidential with `instances stop <name>`. Busy VMs are kept (a later tick retries, after a
+                new cooldown), and nothing is removed while that pool's queue still has tasks (an idle worker
+                may be popping one right now; issue 8). Scale-up still uses `resize`.
+  pid file:     infra/.run/autoscaler.pid is written by this process itself (its own pid), and it refuses
+                to start while another autoscaler is alive. Start/stop it with infra/autoscaler/run.sh.
 
 Every decision (scale, cooldown hold, cap, error) goes through events.py (the one events adapter);
 every tick also records queue depth / workers per pool for the dashboard's elasticity chart.
@@ -19,6 +26,7 @@ every tick also records queue depth / workers per pool for the dashboard's elast
 from __future__ import annotations
 
 import argparse
+import os
 import signal
 import sys
 import time
@@ -27,9 +35,58 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from events import EventSink  # noqa: E402
-from vc_common import ceil_div, env_int, gcloud, get_redis, heartbeats, load_env, pool_counts, queue_depths, vcpus_of  # noqa: E402
+from vc_common import INFRA, ceil_div, env_int, gcloud, get_redis, heartbeats, load_env, pool_counts, queue_depths, vcpus_of  # noqa: E402
 
 MIG = "vc-public"
+PIDF = INFRA / ".run" / "autoscaler.pid"
+STARTING = ("PROVISIONING", "STAGING")
+
+
+def vm_of(worker_id: str) -> str:
+    """Worker id -> VM name. VMs run the worker with --id <vm name>; the stub prefixes 'stub-'."""
+    return worker_id[len("stub-"):] if worker_id.startswith("stub-") else worker_id
+
+
+def idle_victims(vms: list[tuple[str, str]], hbs: list[dict], pool: str, k: int) -> tuple[list[str], list[str]]:
+    """Pick at most k VMs that are safe to remove: never one whose worker heartbeat says busy.
+    Order: VMs still booting, then RUNNING VMs with no heartbeat yet (no worker = no task), then idle ones.
+    -> (victims, busy VM names kept)."""
+    state = {vm_of(str(h.get("worker_id", ""))): h.get("state") for h in hbs if h.get("pool") == pool}
+    busy = [n for n, _ in vms if state.get(n) == "busy"]
+    booting = [n for n, st in vms if n not in state and st in STARTING]
+    no_hb = [n for n, st in vms if n not in state and st not in STARTING]
+    idle = [n for n, _ in vms if n in state and state[n] != "busy"]
+    return (booting + no_hb + idle)[:max(0, k)], busy
+
+
+def pid_alive_autoscaler(pid: int) -> bool:
+    try:
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    return any(a.endswith(b"autoscaler/autoscaler.py") for a in argv)
+
+
+def claim_pidfile() -> None:
+    if PIDF.exists():
+        try:
+            other = int(PIDF.read_text().strip())
+        except ValueError:
+            other = 0
+        if other and other != os.getpid() and pid_alive_autoscaler(other):
+            raise SystemExit(f"another autoscaler is running (pid {other}): stop it first (infra/autoscaler/run.sh stop)")
+    PIDF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PIDF.with_suffix(".tmp")
+    tmp.write_text(str(os.getpid()))
+    tmp.replace(PIDF)
+
+
+def release_pidfile() -> None:
+    try:
+        if PIDF.read_text().strip() == str(os.getpid()):
+            PIDF.unlink()
+    except OSError:
+        pass
 
 
 class Pool:
@@ -102,28 +159,76 @@ class Autoscaler:
                 out.append((parts[0], parts[1]))
         return sorted(out)
 
-    def apply_public(self, n: int) -> None:
-        if not self.dry:
-            gcloud(["compute", "instance-groups", "managed", "resize", MIG, f"--zone={self.cfg['ZONE']}", f"--size={n}"],
-                   self.cfg)
-        self.pub.size = n
+    def public_vms(self) -> list[tuple[str, str]]:
+        """(name, status) of every VM in the MIG. Dry-run: simulated from public heartbeats, padded to size."""
+        if self.dry:
+            return self.simulated_vms("public", self.pub.size)
+        p = gcloud(["compute", "instance-groups", "managed", "list-instances", MIG, f"--zone={self.cfg['ZONE']}",
+                    "--format=value(name.basename(),instanceStatus)"], self.cfg)
+        return [tuple(line.split()[:2]) for line in p.stdout.splitlines() if len(line.split()) >= 2]
 
-    def apply_conf(self, n: int) -> None:
-        if not self.dry:
+    def simulated_vms(self, pool: str, size: int) -> list[tuple[str, str]]:
+        names = sorted({vm_of(str(h.get("worker_id"))) for h in heartbeats(self.r) if h.get("pool") == pool})[:size]
+        return [(n, "RUNNING") for n in names] + [(f"sim-{pool}-{i}", "RUNNING") for i in range(size - len(names))]
+
+    def choose_victims(self, pool: str, vms: list[tuple[str, str]], k: int) -> tuple[list[str], str]:
+        """Fresh Redis read right before removing anything. -> (names to remove, note if fewer than k)."""
+        q = queue_depths(self.r)[pool]
+        if q > 0:
+            return [], f"scale-down deferred: {q} task(s) still in q:{pool} (an idle worker may be taking one)"
+        victims, busy = idle_victims(vms, heartbeats(self.r), pool, k)
+        note = ""
+        if len(victims) < k:
+            note = f"kept {k - len(victims)} VM(s) that are busy: {', '.join(busy) or '?'} (retried after a new cooldown)"
+        return victims, note
+
+    def apply_public(self, n: int) -> str:
+        """Scale up: MIG resize. Scale down: delete only idle VMs, by name. Sets pub.size to what was applied."""
+        old = self.pub.size
+        z = f"--zone={self.cfg.get('ZONE')}"
+        if n >= old:
+            if not self.dry:
+                gcloud(["compute", "instance-groups", "managed", "resize", MIG, z, f"--size={n}"], self.cfg)
+            self.pub.size = n
+            return ""
+        victims, note = self.choose_victims("public", self.public_vms(), old - n)
+        if victims and not self.dry:
+            gcloud(["compute", "instance-groups", "managed", "delete-instances", MIG, z,
+                    f"--instances={','.join(victims)}"], self.cfg)
+        self.pub.size = old - len(victims)
+        removed = f"removed idle by name: {', '.join(victims)}" if victims else ""
+        return "; ".join(x for x in (removed, note) if x)
+
+    def apply_conf(self, n: int) -> str:
+        """Start stopped vc-conf VMs to grow; to shrink, stop only VMs whose worker is idle, by name."""
+        old = self.conf.size
+        z = f"--zone={self.cfg.get('ZONE')}"
+        if self.dry:
+            vms = self.simulated_vms("confidential", old)
+            running, stopped = [v for v, _ in vms], []
+        else:
             vms = self.conf_vms
             running = [v for v, s in vms if s in ("RUNNING", "STAGING", "PROVISIONING")]
             stopped = [v for v, s in vms if s == "TERMINATED"]
-            z = f"--zone={self.cfg['ZONE']}"
-            if n > len(running):
-                todo = stopped[: n - len(running)]
-                if len(todo) < n - len(running):
-                    self.warn_once("noconf", "confidential", "not enough stopped vc-conf VMs to start: run infra/gcp/confidential_pool.sh up")
-                if todo:
-                    gcloud(["compute", "instances", "start", *todo, z, "--async"], self.cfg)
-                n = len(running) + len(todo)
-            elif n < len(running):
-                gcloud(["compute", "instances", "stop", *running[n:], z, "--async"], self.cfg)
-        self.conf.size = n
+        if n > old:
+            if self.dry:
+                self.conf.size = n
+                return ""
+            todo = stopped[: n - len(running)]
+            if len(todo) < n - len(running):
+                self.warn_once("noconf", "confidential", "not enough stopped vc-conf VMs to start: run infra/gcp/confidential_pool.sh up")
+            if todo:
+                gcloud(["compute", "instances", "start", *todo, z, "--async"], self.cfg)
+            self.conf.size = len(running) + len(todo)
+            return f"started {', '.join(todo)}" if todo else ""
+        if n < old:
+            victims, note = self.choose_victims("confidential", [(v, "RUNNING") for v in running], old - n)
+            if victims and not self.dry:
+                gcloud(["compute", "instances", "stop", *victims, z, "--async"], self.cfg)
+            self.conf.size = old - len(victims)
+            removed = f"stopped idle by name: {', '.join(victims)}" if victims else ""
+            return "; ".join(x for x in (removed, note) if x)
+        return ""
 
     def warn_once(self, key: str, pool: str, msg: str) -> None:
         if key not in self._warned:
@@ -166,15 +271,21 @@ class Autoscaler:
                 pool.capped_at = room
             else:
                 pool.capped_at = None
+            if new != old:
+                try:
+                    detail = (self.apply_conf if pool is self.conf else self.apply_public)(new)
+                except Exception as e:
+                    self.log("error", pool.name, f"apply {old} -> {new} failed: {e}")
+                    detail, kind = None, None          # the error line says it; nothing changed
+                if detail:
+                    reason = f"{reason}; {detail}"
+                if pool.size == old and new < old:      # nothing could be removed safely
+                    kind = "hold"
+                new = pool.size
             plan[pool.name] = new
             if kind:
                 self.log(kind, pool.name, reason, queue_depth=q[pool.name], old_size=old, new_size=new,
                          busy=counts[pool.name]["busy"], desired=desired)
-            if new != old:
-                try:
-                    (self.apply_conf if pool is self.conf else self.apply_public)(new)
-                except Exception as e:
-                    self.log("error", pool.name, f"apply {old} -> {new} failed: {e}")
 
         self.sink.sample("private", q["private"], counts["private"]["alive"], counts["private"]["busy"],
                          counts["private"]["alive"], self.dry)
@@ -187,6 +298,13 @@ class Autoscaler:
 
     def run(self) -> int:
         self.r.ping()
+        claim_pidfile()
+        try:
+            return self._loop()
+        finally:
+            release_pidfile()
+
+    def _loop(self) -> int:
         mode = "DRY-RUN (no gcloud, sizes simulated)" if self.dry else "LIVE (calls gcloud)"
         print(f"autoscaler {mode}: every {self.a.interval}s, cooldown {self.a.cooldown}s, tasks/worker {self.tpw}, "
               f"public max {self.pub.max}, confidential max {self.conf.max}, vCPU limit {self.cap}; events -> {self.sink.target}",
