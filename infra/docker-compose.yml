@@ -82,6 +82,8 @@ services:
       # Optional CORS for the console served elsewhere (e.g. Vercel, ?api=<this API>): comma-separated origins.
       # Empty (default) = no CORS middleware, unchanged behaviour. docs/control-plane.md.
       VC_CORS_ORIGINS: ${VC_CORS_ORIGINS:-}
+      # Access token for requests through a public tunnel (control/public_guard.py). Empty = refused.
+      VC_PUBLIC_TOKEN: ${VC_PUBLIC_TOKEN:-}
       # DemoBank (demo/bank, run on the host): the demo console forwards transfers there.
       VC_BANK_URL: ${BANK_URL_FOR_CONTROL:-http://host.docker.internal:8100}
     volumes:

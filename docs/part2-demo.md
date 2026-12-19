@@ -51,6 +51,49 @@ Fake workers mark every job `dev_mode`: the console shows a yellow DEV MODE bann
 refuses their receipts (they don't verify). **Never put rehearsal numbers in the report**; run the Workload tab again
 with real workers for the graded table.
 
+### Public link (Vercel + tunnel)
+
+For anyone who has to open the console on their own device. The control plane stays on the laptop; a tunnel gives
+it a public https address and the console's static files are served by Vercel (or by the tunnel itself).
+
+**Lock.** A request that came through a tunnel may only load the console's files and call the console's own routes,
+and only with the token (`VC_PUBLIC_TOKEN`, `control/public_guard.py`). Worker routes, `POST /jobs`, `POST /events`,
+`/docs` and the rest are refused through the tunnel, token or not. Without `VC_PUBLIC_TOKEN` the tunnel serves no data.
+Whoever has the token can do what the console can (submit jobs, which makes the autoscaler start VMs; switch the
+scheduler), so share it like a password. The dashboard tunnel (verifier) has no lock: it shows jobs, placements
+and costs, never inputs or keys.
+
+Once:
+```bash
+# cloudflared in WSL (quick tunnels need no account)
+curl -L -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+sudo dpkg -i /tmp/cloudflared.deb
+```
+Vercel: *Add New → Project*, import the GitHub repo, **Root Directory `control/ui`**, Framework Preset *Other*, no
+build command. Note the production address, e.g. `https://vc-console.vercel.app` (preview deployments have other
+addresses and are not allowed by CORS).
+
+Each session:
+```bash
+# 1. token + the Vercel origin, then (re)start the control plane so it reads them
+#    compose: put both in infra/.env, then  cd infra && docker compose up -d control-api
+#    rehearsal: export them before  control/demo_local.sh up  (or restart-api)
+export VC_PUBLIC_TOKEN=$(python3 -c "import secrets;print(secrets.token_urlsafe(24))")
+export VC_CORS_ORIGINS=https://vc-console.vercel.app
+# 2. two tunnels, each in its own terminal; each prints https://<random>.trycloudflare.com (new every start)
+cloudflared tunnel --url http://localhost:8000      # control API  -> A
+cloudflared tunnel --url http://localhost:8501      # dashboard    -> B
+```
+3. The link: `https://vc-console.vercel.app/?api=https://A.trycloudflare.com&dash=https://B.trycloudflare.com&token=<VC_PUBLIC_TOKEN>`.
+   The page keeps the token for that browser tab and removes it from the address bar; the header shows which API
+   it talks to. Without Vercel, `https://A.trycloudflare.com/ui/?dash=https://B.trycloudflare.com&token=...` works too
+   (same origin, so `VC_CORS_ORIGINS` isn't needed).
+4. After the session: Ctrl-C both tunnels (the addresses stop working at once).
+
+What a refusal looks like in the console: "API unreachable" with *missing or wrong access token* (bad or missing
+`?token=`), *public access is off* (`VC_PUBLIC_TOKEN` not set), or *Failed to fetch* (the page's origin is not in
+`VC_CORS_ORIGINS`, or an `https` page pointed at a plain `http` API).
+
 ## Run sheet (about 15 minutes)
 
 **1. Working system (3.1), 4 min, tab 1**
@@ -103,4 +146,5 @@ with real workers for the graded table.
 ## What the console does not do
 - It does not start VMs: elasticity comes from Part 3's autoscaler; the console only submits load and measures.
 - No CPU/memory per VM (not in the heartbeats); use Cloud Monitoring.
-- No login: run it on the laptop or behind the firewall rule, like the rest of the control API.
+- No login on the laptop: direct requests are not checked, so keep port 8000 to the laptop and the tailnet. Through
+  a public tunnel the token lock applies (see Public link).
