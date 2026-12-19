@@ -1,0 +1,4 @@
+scenario,mode,job_id,program,cycles,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+conf,real,j_31081f78,hash_loop,524288,medium,confidential,done,0,0,1,vc-conf-1,vc-conf-1,246.9,1,1797694504.013,1797707953.759,13180.0,13449.7,VALID,dev_mode_verifier=False
+conf,real,j_c4d69b32,agent_safety_check,262144,medium,confidential,done,0,0,1,vc-conf-1,vc-conf-1,145.6,1,1797707733.188,1797708255.133,203.6,521.9,VALID,approve=True dev_mode_verifier=False
+conf,real,j_9429211c,agent_safety_check,262144,medium,confidential,done,0,0,1,vc-conf-1,vc-conf-1,145.9,1,1797707733.367,1797708261.54,209.4,528.2,VALID,approve=True dev_mode_verifier=False

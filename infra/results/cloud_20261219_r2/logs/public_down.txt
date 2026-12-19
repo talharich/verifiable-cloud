@@ -1,0 +1,3 @@
+== deleting template vc-public-tpl-20261220-001250
+Deleted [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/global/instanceTemplates/vc-public-tpl-20261220-001250].
+== public pool down

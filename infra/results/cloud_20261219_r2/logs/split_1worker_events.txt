@@ -1,0 +1,9 @@
+1797707733.320	00:15:33	placement	job j_e9531eee (low) -> public: low default: Spot pool
+1797707738.433	00:15:38	task	execute t_956ae665 done on vc-public-t0rt in 4.3s
+1797708116.261	00:21:56	task	prove t_d323feb0 done on vc-public-t0rt in 376.1s
+1797708499.831	00:28:19	task	prove t_298f3545 done on vc-public-t0rt in 381.9s
+1797708880.857	00:34:40	task	prove t_58ee3314 done on vc-public-t0rt in 379.3s
+1797708943.518	00:35:43	task	join t_ac18220c done on vc-public-t0rt in 61.0s
+1797709006.105	00:36:46	task	join t_17177d52 done on vc-public-t0rt in 60.9s
+1797709012.380	00:36:52	task	finalize t_f5c96ffd done on vc-public-t0rt in 4.6s
+1797709012.381	00:36:52	job	job j_e9531eee done: 3 segments

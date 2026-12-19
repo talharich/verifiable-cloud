@@ -1,0 +1,24 @@
+2026-12-20 00:54:32 PKT
+$ gcloud compute instances list
+Listed 0 items.
+(exit 0)
+$ gcloud compute instance-groups list
+Listed 0 items.
+(exit 0)
+$ gcloud compute instance-groups managed list
+(exit 0)
+$ gcloud compute instance-templates list
+Listed 0 items.
+(exit 0)
+$ gcloud compute disks list
+Listed 0 items.
+(exit 0)
+$ gcloud compute addresses list
+Listed 0 items.
+(exit 0)
+$ gcloud compute firewall-rules list --format="value(name)"
+default-allow-icmp
+default-allow-internal
+default-allow-rdp
+default-allow-ssh
+vc-tailscale-udp

@@ -1,0 +1,21 @@
+{
+  "name": "vc-conf-1",
+  "machineType": "c2d-standard-4",
+  "status": "RUNNING",
+  "cpuPlatform": "AMD Milan",
+  "confidentialInstanceConfig": {
+    "confidentialInstanceType": "SEV"
+  },
+  "scheduling": {
+    "onHostMaintenance": "TERMINATE",
+    "maxRunDuration": {
+      "nanos": 0,
+      "seconds": "10800"
+    },
+    "instanceTerminationAction": "STOP"
+  },
+  "labels": {
+    "vc": "confidential"
+  },
+  "serviceAccounts": []
+}

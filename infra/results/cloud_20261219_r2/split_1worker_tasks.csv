@@ -1,0 +1,8 @@
+job_id,task_id,kind,chunks,worker,attempt,status,dev_mode,start_local,end_local,run_s,s_after_submit_start,s_after_submit_end
+j_e9531eee,t_956ae665,execute,None-None,vc-public-t0rt,1,done,0,00:15:32,00:15:37,4.3,-0.3,3.9
+j_e9531eee,t_d323feb0,prove,0-0,vc-public-t0rt,1,done,0,00:15:38,00:21:54,376.1,5.6,381.7
+j_e9531eee,t_298f3545,prove,1-1,vc-public-t0rt,1,done,0,00:21:56,00:28:18,381.9,383.4,765.3
+j_e9531eee,t_58ee3314,prove,2-2,vc-public-t0rt,1,done,0,00:28:20,00:34:39,379.3,767.0,1146.3
+j_e9531eee,t_ac18220c,join,0-1,vc-public-t0rt,1,done,0,00:34:41,00:35:42,61.0,1148.0,1209.0
+j_e9531eee,t_17177d52,join,0-2,vc-public-t0rt,1,done,0,00:35:43,00:36:44,60.9,1210.7,1271.6
+j_e9531eee,t_f5c96ffd,finalize,None-None,vc-public-t0rt,1,done,0,00:36:46,00:36:51,4.6,1273.3,1277.9
