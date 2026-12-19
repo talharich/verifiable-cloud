@@ -1,0 +1,40 @@
+{
+ "vms": 19,
+ "public_vm_seconds": 13694,
+ "public_vm_hours": 3.804,
+ "rate_public_usd_per_h": 0.102,
+ "public_cost_usd": 0.388,
+ "public_valid_proofs": 32,
+ "billed_usd_per_valid_public_proof": 0.01213,
+ "vms_still_running": [],
+ "rate_source": "control/config.yaml rates_usd_per_hour (Google Cloud Billing Catalog, asia-south1, effective 2026-12-11)",
+ "vm_lifetime_source": "Cloud Audit Logs, compute.instances.insert/delete (last operation step)",
+ "per_proof": [
+  {
+   "pool": "public",
+   "machine": "e2-standard-4 Spot (GCP)",
+   "valid_proofs": 32,
+   "prove_s_min": 208.0,
+   "prove_s_avg": 211.6,
+   "prove_s_max": 226.8,
+   "a2_worker_s_per_unit": 55.0,
+   "measured_over_a2": 3.85,
+   "rate_usd_per_h": 0.102,
+   "usd_per_proof_at_measured_s": 0.00599,
+   "usd_per_proof_at_a2_55s": 0.00156
+  },
+  {
+   "pool": "private",
+   "machine": "laptop container (1 worker)",
+   "valid_proofs": 3,
+   "prove_s_min": 73.8,
+   "prove_s_avg": 79.5,
+   "prove_s_max": 84.1,
+   "a2_worker_s_per_unit": 55.0,
+   "measured_over_a2": 1.44,
+   "rate_usd_per_h": 0.161,
+   "usd_per_proof_at_measured_s": 0.00355,
+   "usd_per_proof_at_a2_55s": 0.00246
+  }
+ ]
+}

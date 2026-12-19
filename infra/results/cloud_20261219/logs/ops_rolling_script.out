@@ -1,0 +1,33 @@
+21:49:51 submitted 6 low jobs (runner pid 22426); waiting for 2 busy public workers
+  [  0s] busy public workers: 0 
+21:50:00 old template vc-public-tpl-20261219-205955; VMs:
+NAME            STATUS   INSTANCE_TEMPLATE              ACTION
+vc-public-1gbx  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-mjdn  RUNNING  vc-public-tpl-20261219-205955  NONE
+vc-public-zt4x  RUNNING  vc-public-tpl-20261219-205955  NONE
+21:51:15 new template version vc-public-tpl-20261219-215006; starting rolling update (max-surge 1, max-unavailable 0)
+Updated [https://www.googleapis.com/compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public].
+vc-public
+  [ 100s] jobs finished 0/6 | VMs on new template: 1     [ 118s] jobs finished 0/6 | VMs on new template: 1     [ 136s] jobs finished 0/6 | VMs on new template: 1     [ 154s] jobs finished 0/6 | VMs on new template: 1     [ 172s] jobs finished 0/6 | VMs on new template: 2     [ 189s] jobs finished 0/6 | VMs on new template: 2     [ 206s] jobs finished 0/6 | VMs on new template: 2     [ 225s] jobs finished 0/6 | VMs on new template: 2     [ 243s] jobs finished 0/6 | VMs on new template: 3     [ 260s] jobs finished 0/6 | VMs on new template: 3     [ 279s] jobs finished 0/6 | VMs on new template: 3     [ 297s] jobs finished 0/6 | VMs on new template: 3     [ 315s] jobs finished 0/6 | VMs on new template: 3     [ 333s] jobs finished 0/6 | VMs on new template: 3     [ 350s] jobs finished 0/6 | VMs on new template: 3     [ 369s] jobs finished 0/6 | VMs on new template: 3     [ 387s] jobs finished 0/6 | VMs on new template: 3     [ 405s] jobs finished 0/6 | VMs on new template: 3     [ 421s] jobs finished 1/6 | VMs on new template: 3     [ 439s] jobs finished 1/6 | VMs on new template: 3     [ 457s] jobs finished 1/6 | VMs on new template: 3     [ 475s] jobs finished 1/6 | VMs on new template: 3     [ 494s] jobs finished 1/6 | VMs on new template: 3   ERROR: gcloud crashed (ConnectionError): HTTPSConnectionPool(host='compute.googleapis.com', port=443): Max retries exceeded with url: /compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public/listManagedInstances?alt=json&maxResults=500 (Caused by NameResolutionError("HTTPSConnection(host='compute.googleapis.com', port=443): Failed to resolve 'compute.googleapis.com' ([Errno -3] Temporary failure in name resolution)"))
+
+If you would like to report this issue, please run the following command:
+  gcloud feedback
+
+To check gcloud for common problems, please run the following command:
+  gcloud info --run-diagnostics
+  [ 516s] jobs finished 1/6 | VMs on new template: 0   ERROR: gcloud crashed (SSLError): HTTPSConnectionPool(host='compute.googleapis.com', port=443): Max retries exceeded with url: /compute/v1/projects/verifiable-cloud/zones/asia-south1-a/instanceGroupManagers/vc-public/listManagedInstances?alt=json&maxResults=500 (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1087)')))
+
+If you would like to report this issue, please run the following command:
+  gcloud feedback
+
+To check gcloud for common problems, please run the following command:
+  gcloud info --run-diagnostics
+  [ 582s] jobs finished 3/6 | VMs on new template: 0   ERROR: gcloud crashed (ConnectionError): ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
+
+If you would like to report this issue, please run the following command:
+  gcloud feedback
+
+To check gcloud for common problems, please run the following command:
+  gcloud info --run-diagnostics
+  [ 674s] jobs finished 3/6 | VMs on new template: 0     [ 717s] jobs finished 4/6 | VMs on new template: 3     [ 734s] jobs finished 4/6 | VMs on new template: 3     [ 751s] jobs finished 5/6 | VMs on new template: 3   
+22:02:34 jobs runner exit 1 (0 = every job done, VALID, dev_mode false)

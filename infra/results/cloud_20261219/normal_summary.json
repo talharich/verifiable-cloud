@@ -1,0 +1,33 @@
+{
+ "scenario": "normal",
+ "jobs_in": 7,
+ "low_in": 6,
+ "high_in": 1,
+ "jobs_done": 7,
+ "all_valid": true,
+ "all_dev_mode_false": true,
+ "placement": {
+  "high": [
+   "private"
+  ],
+  "low": [
+   "public"
+  ]
+ },
+ "low_job_s_min": 555.5,
+ "low_job_s_avg": 560.2,
+ "low_job_s_max": 565.5,
+ "total_s_first_submit_to_last_done": 565.5,
+ "throughput_jobs_per_min": 0.74,
+ "public_workers_used": [
+  "vc-public-83k7",
+  "vc-public-hpwl",
+  "vc-public-t6kk",
+  "vc-public-t7q8",
+  "vc-public-w739"
+ ],
+ "window": [
+  1797697089.013,
+  1797697654.56
+ ]
+}

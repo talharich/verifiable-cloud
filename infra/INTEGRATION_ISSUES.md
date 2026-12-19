@@ -19,14 +19,18 @@ nothing here blocks the local private-pool demo unless it says so.
 | 10 | Part 1 | **blocks every job in the image** | `programs.json` in the worker image is mode 0600 root, the non-root worker can't read it | **fixed** (main): in image d6dbc79b2fb0 `/opt/vc/guests/programs.json` is root 0644, read by the default user uid 10001 with no override; `infra/compose.programs-fix.yml` deleted 2026-12-18 |
 | 11 | Eisha | minor | no way to cancel a job: stuck low/medium jobs had to be cleared by hand | **fixed 2026-12-13** (main 12acb23) |
 | 12 | Eisha | minor | `POST /events` has no timestamp field; events re-sent later get the receive time | **fixed 2026-12-13** (main 12acb23) |
-| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | **partly**: no speed-up; Part 1 reworded the demo line to "about a minute" (67.2 s wall, real, 1 segment, their laptop). Not re-measured by Part 3 |
+| 13 | Part 1 | demo timing | a real prove at po2 19 is ~136 s per segment on the laptop; "safety check under a minute" can't hold | **partly**: no speed-up; Part 1 reworded the demo line to "about a minute" (67.2 s wall, real, 1 segment, their laptop). **Re-measured by Part 3 2026-12-19** (image d6dbc79b2fb0, compose, 1 private worker, Talha's laptop, REAL): agent_safety_check 69.3 s submit to receipt (prove 68.5 s); hash_loop prove 116-133 s per segment (`results/local_real_run.csv`). "About a minute" holds |
 | 14 | Part 1 + Eisha | **lost tasks** | a task taken by a worker that dies quickly is never requeued, or only after the full lease (gaps in the lease watchdog) | **fixed** (main 69ce475; re-tested 2026-12-18 on main 49a6d7b, stub, `results/lease_check_stub_20261218.log`): kill 2 s after taking -> requeued +15.6 s, done +45.7 s by another worker; restart same id -> requeued +25.2 s (was 450 s). Part 1 BLMOVE now on main too |
 | 15 | Part 1 (+ Eisha, done) | results labelling | dev-mode and unlabelled CSVs/logs in `bench/results/` (real proofs only); Part 1's branch adds more | **fixed** (main fec8ed5); 2026-12-18 `check_results.py` on merged part3-infra: 8 CSVs, 0 failing |
 | 16 | Part 1 + Eisha | **pool isolation (S3)** | blob keys `jobs/<job_id>/...` carry no pool, so one MinIO user per pool limited to its prefix is impossible | **fixed** (both halves on main via PR #4; Part 3 per-pool MinIO users 2026-12-18): `minio/init.sh` makes `vc-private`/`vc-confidential`/`vc-public`, each GetObject/PutObject on `vc-blobs/<pool>/*` only (`results/minio_access_check.log`: own prefix ok; other pools, pool-less `jobs/`, list, delete, admin all DENIED); every VM / compose worker gets only its pool's key |
 | 17 | Part 3 (+ Part 1 check) | **pool isolation (Redis)** | every VM got the one Redis password; task messages carry `enc_key_b64`, so a public VM could read private/confidential job keys | **fixed by Part 3** 2026-12-13 (local stub proof); Part 1 confirmed (b41a7fe, now on main); re-checked 2026-12-18 after the merge: vc-public NOPERM on q:private / q:confidential / foreign heartbeat, own pool works (`results/redis_acl_recheck_20261218.log`) |
 | 18 | Part 1 | duplicate work | BLMOVE restart + watchdog requeue can run the same task twice | **fixed** (main be582c7): Part 1's real-proof evidence (`bench/results/idempotent_tasks.csv`); 2026-12-18 DEV MODE: a finished finalize pushed again was skipped (`existing, skipped`), control answered 200, job stayed done |
 | 19 | Eisha | **stuck job** | an execute result `ok` with `segments` null: task marked done, then HTTP 500 (`graph.py` 113 `range(None)`); job stays `running` forever, nothing queued, watchdog never sees it | **open, not fixed on main** (re-checked 2026-12-18 on 49a6d7b: stub job `j_1bfa93ee`, HTTP 500 at `graph.py` line 122 `range(None)`, job `running` with nothing queued until cancelled). Nothing for it on any pushed branch; if Eisha has a fix it is not pushed |
-| 20 | Part 1 | **receipts won't verify** | committed `guests/programs.json` is stale: agent_safety_check 9343addf (old guest), no fraud_check, hash_loop d6bca1e6; the pushed image (`vc-worker:d6dbc79b2fb0`) proves with agent_safety_check d961ff4b, fraud_check 0b48e365, hash_loop 32b35ca5 | open (filed 2026-12-18): Part 1 to commit the image's copy (`infra/extract_verifier.sh` puts it in `infra/.run/vc/programs.json`) so DemoBank and anyone verifying use the IDs the workers prove with. Part 3 did not edit guests/ |
+| 20 | Part 1 | **receipts won't verify** | committed `guests/programs.json` is stale: agent_safety_check 9343addf (old guest), no fraud_check, hash_loop d6bca1e6; the pushed image (`vc-worker:d6dbc79b2fb0`) proves with agent_safety_check d961ff4b, fraud_check 0b48e365, hash_loop 32b35ca5 | open (filed 2026-12-18): Part 1 to commit the image's copy (`infra/extract_verifier.sh` puts it in `infra/.run/vc/programs.json`) so DemoBank and anyone verifying use the IDs the workers prove with. Part 3 did not edit guests/. **Confirmed 2026-12-19 on REAL receipts** (`results/receipts/`): agent_safety_check and hash_loop receipts are VALID with the image's programs.json and INVALID (exit 1) with `guests/programs.json` on main |
+| 21 | Part 3 | **autoscaler blind** (laptop) | on a laptop with a native WSL `redis-server` on 127.0.0.1:6379, laptop-side scripts (autoscaler, recorder) read THAT empty Redis instead of the compose one: queues and workers always 0, so the autoscaler never scales up | **fixed for this laptop 2026-12-19**: `REDIS_HOST=<laptop Tailscale IP>` in `infra/.env` (compose Redis with password; `vc_common.redis_url`). Smallest general fix: `vc_common` should refuse a Redis that has no `worker:`/password (or compose could publish Redis on another port) |
+| 22 | Part 3 (+ Eisha) | tasks delayed ~45 s; jobs can fail | scale-down race: the autoscaler deletes an idle VM by name, but its worker keeps taking tasks during the 30-50 s the delete takes; those tasks are requeued only when the heartbeat expires (seen 2026-12-19: 3 prove tasks, `heartbeat of vc-public-t6kk expired`, all jobs still VALID). Same during a rolling update (each replaced VM costs its task one attempt): 2026-12-19 run 1 lost 3 of 6 jobs when a tailnet blip then spent the 3rd attempt (`results/cloud_20261219/ops_scenarios.md`) | open: smallest fix in Part 3: stop the worker container (SIGTERM, finishes nothing new) before the delete, e.g. `gcloud compute ssh`-free: a `vc-drain=1` metadata flag the worker loop checks, or delete only after the heartbeat says idle twice and the queue is empty for one tick. Proposal for Eisha: a requeue caused by a planned replacement should not count as an attempt |
+| 23 | Eisha (note) | latency | one FIFO queue per pool: a job's finalize task queues behind other jobs' prove tasks, so in a batch all jobs finish together (Normal 2026-12-19: 6 jobs on 3 VMs, min 555 s, max 565 s) | note only: a priority for join/finalize (e.g. `LPUSH` instead of `RPUSH` for them in `infra.push`) would let early jobs finish a round earlier |
+| 24 | Eisha | medium job waits forever | `place()` sends medium to confidential even when that pool has 0 workers and cannot scale (`CONF_MAX_WORKERS=0`, as on 2026-12-19): job `j_31081f78` (medium, submitted 20:35, not by the cloud scripts) was still `queued` in `q:confidential` at 22:30 | open: smallest fix in `control/scheduler.py` `place()`: if `state["confidential"]["workers"] == 0` and private has a worker, upgrade medium to private with that reason (moving UP is allowed) |
 
 ## Status check, 2026-12-13 (Part 3)
 
@@ -167,6 +171,34 @@ packing. A scratch run gives fraud_check.bin 57,900 B (= 4 + 29x4 + 8 + 4 + 498x
 
 **#16 per-pool MinIO users (Part 3):** see the #16 row and README "MinIO: one user per pool". The control API
 moved from the shared `/blobs` volume to MinIO as root (`BLOB_BACKEND=s3`, default, in `.env`).
+
+
+### Re-check, 2026-12-19 (Part 3 work done by Talha on his laptop, Rafay away, with his OK): first local REAL run
+
+Branch `part3-first-cloud` off main `33fb55b` (#19 fix `98ef639` is on main). New `infra/.env` for this laptop
+(new random Redis + MinIO passwords; cloud values still empty). Image `vc-worker:d6dbc79b2fb0` pulled (digest
+`sha256:c4651d21…`, same as built); `extract_verifier.sh` -> image IDs agent_safety_check `d961ff4b…`, fraud_check
+`0b48e365…`, hash_loop `32b35ca5…` (unchanged, #20).
+
+Compose: Redis (per-pool users), MinIO (per-pool users), Eisha's control API, **1 real private worker**
+(`RISC0_DEV_MODE=0`; the worker logged `dev_mode=false`). Jobs went through `POST /jobs` (`infra/local_real_run.py`), CPU and
+memory sampled from `docker stats` every 5 s. All REAL proofs, every task result `dev_mode` false, all receipts VALID with
+`vc-verify` + the image's programs.json. Single runs, not benchmarks: `results/local_real_run.csv` (+ `_samples.csv`,
+`logs/`, `receipts/`, columns in `results/README_local_real_run.md`).
+
+| job | what | prove per segment | joins | submit to receipt | worker CPU avg / peak (% of 12 threads) | worker memory peak |
+|---|---|---|---|---|---|---|
+| `j_dd4cd8b3` | hash_loop 400 loops, high | 133.3 / 128.8 / 123.0 / 131.8 s | 20.9 / 21.1 / 20.9 s | 580.6 s | 89.9 / 103.9 % | 4.55 GiB |
+| `j_00d73433` | same again (run 2) | 116.6 / 116.8 / 117.2 / 115.6 s | 19.2 / 19.1 / 18.7 s | 523.6 s | 89.3 / 102.9 % | 4.58 GiB |
+| `j_feb21f9f` | agent_safety_check, honest rent transfer, high | 68.5 s (1 segment) | none | **69.3 s** | 85.3 / 99.4 % | 2.17 GiB |
+
+- Placement: both high -> private ("high never leaves private"); every object under `private/jobs/<job>/`. Run 2's MinIO
+  listing while proving: `input.bin`, `journal.bin`, `seg/0..3.bin`, `rcpt/0..3.bin`, `rcpt/0-1.bin`, `rcpt/2-3.bin`, `receipt.bin`;
+  at the end only `journal.bin` + `receipt.bin` are left (control plane cleanup).
+- agent_safety_check output: `approve: true`, `verdict: 1`, policy_version 1.
+- Peaks above 100 % of the machine are `docker stats` sampling jitter (it divides two snapshots), not real.
+- #19 (on main now) was not triggered by these runs: every execute reported its segments.
+- Nothing new for Part 1 or Part 2 from these runs.
 
 ---
 

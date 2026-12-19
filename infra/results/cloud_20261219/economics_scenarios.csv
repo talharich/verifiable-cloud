@@ -1,0 +1,4 @@
+scenario,public_jobs,public_vm_seconds,prove_seconds,vm_busy_proving_pct,public_usd,usd_per_public_job,usd_per_1000_jobs
+Low,2,724,427.1,59.0,0.0205,0.01026,10.26
+Normal,6,1608,1269.3,78.9,0.0456,0.00759,7.59
+Peak,15,3632,3159.4,87.0,0.1029,0.00686,6.86

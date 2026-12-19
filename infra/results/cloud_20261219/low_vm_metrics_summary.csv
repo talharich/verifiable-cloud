@@ -1,0 +1,6 @@
+scenario,vm,samples,cpu_avg_pct,cpu_peak_pct,mem_peak_gib
+low,vc-public-c3kl,2,9.2,14.0,1.11
+low,vc-public-cvjn,1,4.0,4.0,
+low,vc-public-ksjf,0,,,2.0
+low,vc-public-t6kk,6,62.5,100.2,4.17
+low,vc-public-t7q8,6,61.5,98.8,4.31

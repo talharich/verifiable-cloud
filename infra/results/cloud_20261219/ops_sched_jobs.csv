@@ -1,0 +1,4 @@
+job_id,mode_at_submit,sensitivity,pool,status,task_dev_modes,workers,placement_event,verify
+j_0934e4a6,hybrid,high,private,done,0 0 0,private-558dcce89787-1,2026-12-19 22:03:49 job j_0934e4a6 (high) -> private: high never leaves private,VALID
+j_3fc470fe,all_public,high,public,done,0 0 0,vc-public-6p70,2026-12-19 22:03:50 job j_3fc470fe (high) -> public: experiment mode all_public (ignores sensitivity),VALID
+j_fbbc360a,hybrid,high,private,done,0 0 0,private-558dcce89787-1,2026-12-19 22:03:50 job j_fbbc360a (high) -> private: high never leaves private,VALID

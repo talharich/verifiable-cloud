@@ -1,0 +1,32 @@
+1797698991.420	21:49:51	placement	job j_54a22a59 (low) -> public: low default: Spot pool
+1797698995.799	21:49:55	task	execute t_3ba7057b done on vc-public-1gbx in 3.5s
+1797699213.405	21:53:33	task	prove t_6aaa39e3 done on vc-public-1gbx in 210.0s
+1797699410.358	21:56:50	task	finalize t_49e93f4b done on vc-public-6p70 in 7.4s
+1797699410.359	21:56:50	job	job j_54a22a59 done: 1 segments
+1797698991.458	21:49:51	placement	job j_57e42b80 (low) -> public: low default: Spot pool
+1797698996.211	21:49:56	task	execute t_c2ee5dea done on vc-public-zt4x in 3.8s
+1797699144.325	21:52:24	lease	requeued prove t_fcc3ad22 (attempt 2): heartbeat of vc-public-zt4x expired
+1797699530.772	21:58:50	lease	requeued prove t_fcc3ad22 (attempt 3): heartbeat of vc-public-4tnh expired
+1797699550.876	21:59:10	job	job j_57e42b80 failed after 3 attempts: heartbeat of vc-public-4tnh expired
+1797698991.497	21:49:51	placement	job j_46b91d86 (low) -> public: low default: Spot pool
+1797698995.999	21:49:55	task	execute t_d85390af done on vc-public-mjdn in 3.6s
+1797699219.583	21:53:39	lease	requeued prove t_52e4a625 (attempt 2): heartbeat of vc-public-mjdn expired
+1797699525.750	21:58:45	lease	requeued prove t_52e4a625 (attempt 3): heartbeat of vc-public-6p70 expired
+1797699688.009	22:01:28	job	job j_46b91d86 failed after 3 attempts: write blob public/jobs/j_46b91d86/rcpt/0.bin to s3:http://100.118.43.100:9000/vc-blobs: attohttpc: Io Error: connection timed out
+1797698991.537	21:49:51	placement	job j_21e67ac5 (low) -> public: low default: Spot pool
+1797699001.528	21:50:01	task	execute t_fc8cb8bb done on vc-public-1gbx in 3.9s
+1797699401.150	21:56:41	task	prove t_ec40632b done on vc-public-6p70 in 208.7s
+1797699706.477	22:01:46	lease	requeued finalize t_2ccab913 (attempt 2): no result within 15s lease
+1797699726.534	22:02:06	lease	requeued finalize t_2ccab913 (attempt 3): no result within 15s lease
+1797699738.104	22:02:18	task	finalize t_2ccab913 done on vc-public-6p70 in 42.2s
+1797699738.104	22:02:18	job	job j_21e67ac5 done: 1 segments
+1797698991.579	21:49:51	placement	job j_ccee1452 (low) -> public: low default: Spot pool
+1797699001.538	21:50:01	task	execute t_33b40a33 done on vc-public-mjdn in 3.7s
+1797699289.841	21:54:49	lease	requeued prove t_f2a2fe92 (attempt 2): heartbeat of vc-public-1gbx expired
+1797699510.688	21:58:30	lease	requeued prove t_f2a2fe92 (attempt 3): heartbeat of vc-public-dzh1 expired
+1797699530.777	21:58:50	job	job j_ccee1452 failed after 3 attempts: heartbeat of vc-public-dzh1 expired
+1797698991.618	21:49:51	placement	job j_cc649cc9 (low) -> public: low default: Spot pool
+1797699002.040	21:50:02	task	execute t_c581d0b5 done on vc-public-zt4x in 3.9s
+1797699487.934	21:58:07	task	prove t_9bef878d done on vc-public-dzh1 in 226.8s
+1797699745.060	22:02:25	task	finalize t_6060f879 done on vc-public-6p70 in 5.2s
+1797699745.060	22:02:25	job	job j_cc649cc9 done: 1 segments

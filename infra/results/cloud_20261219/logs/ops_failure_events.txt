@@ -1,0 +1,11 @@
+1797699830.130	22:03:50	placement	job j_30a1d5aa (low) -> public: low default: Spot pool
+1797699840.217	22:04:00	task	execute t_43796ef5 done on vc-public-6p70 in 4.2s
+1797700107.937	22:08:27	lease	requeued prove t_ae4f1983 (attempt 2): heartbeat of vc-public-4tnh expired
+1797700439.926	22:13:59	task	prove t_ae4f1983 done on vc-public-4tnh in 215.0s
+1797700456.649	22:14:16	task	finalize t_988e6bc9 done on vc-public-4tnh in 6.1s
+1797700456.650	22:14:16	job	job j_30a1d5aa done: 1 segments
+1797699830.176	22:03:50	placement	job j_44b53df1 (low) -> public: low default: Spot pool
+1797699846.935	22:04:06	task	execute t_81537aab done on vc-public-6p70 in 5.0s
+1797700273.234	22:11:13	task	prove t_e14580dd done on vc-public-6p70 in 210.0s
+1797700448.811	22:14:08	task	finalize t_8adedaab done on vc-public-4tnh in 7.2s
+1797700448.811	22:14:08	job	job j_44b53df1 done: 1 segments

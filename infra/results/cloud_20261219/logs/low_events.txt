@@ -1,0 +1,15 @@
+1797696633.991	21:10:33	placement	job j_18552d5f (high) -> private: high never leaves private
+1797696634.295	21:10:34	task	execute t_b3a3a369 done on private-558dcce89787-1 in 0.3s
+1797696718.414	21:11:58	task	prove t_537bd045 done on private-558dcce89787-1 in 84.1s
+1797696718.464	21:11:58	task	finalize t_19a1c234 done on private-558dcce89787-1 in 0.0s
+1797696718.464	21:11:58	job	job j_18552d5f done: 1 segments
+1797696634.013	21:10:34	placement	job j_906a326d (low) -> public: low default: Spot pool
+1797696774.782	21:12:54	task	execute t_cc492d70 done on vc-public-t6kk in 4.8s
+1797696991.544	21:16:31	task	prove t_7903a8ce done on vc-public-t6kk in 214.9s
+1797697000.945	21:16:40	task	finalize t_c3c69d92 done on vc-public-t6kk in 7.6s
+1797697000.945	21:16:40	job	job j_906a326d done: 1 segments
+1797696634.036	21:10:34	placement	job j_9b754261 (low) -> public: low default: Spot pool
+1797696773.745	21:12:53	task	execute t_161c9455 done on vc-public-t7q8 in 3.8s
+1797696987.914	21:16:27	task	prove t_da509a3c done on vc-public-t7q8 in 212.2s
+1797696999.541	21:16:39	task	finalize t_0b1dbd57 done on vc-public-t7q8 in 9.8s
+1797696999.541	21:16:39	job	job j_9b754261 done: 1 segments

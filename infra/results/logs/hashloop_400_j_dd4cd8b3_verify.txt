@@ -1,0 +1,3 @@
+$ RISC0_DEV_MODE=0 vc-verify hashloop_400_j_dd4cd8b3.receipt.bin --program hash_loop --programs infra/.run/vc/programs.json --json
+exit 0
+{"dev_mode_verifier":false,"image_id":"32b35ca5aa7b7de223944a4a4e438d7321d67a275c3a2f255751e523c7629353","journal_hex":"90010000d2000000110000005d0000006a000000a3000000620000001f000000320000003f0000002b0000006600000047000000f2000000870000003e0000004600000028000000e20000008d000000c80000004e0000000500000033000000740000000d0000008900000081000000e9000000e50000009a000000290000003e000000","output":{"hash":"d2115d6aa3621f323f2b6647f2873e4628e28dc84e0533740d8981e9e59a293e","loops":400},"program":"hash_loop","receipt":"/home/hp/verifiable-cloud/infra/results/receipts/hashloop_400_j_dd4cd8b3.receipt.bin","receipt_kind":"succinct","valid":true}

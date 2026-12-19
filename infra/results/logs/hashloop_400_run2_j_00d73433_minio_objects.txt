@@ -1,0 +1,15 @@
+# objects seen in MinIO under private/jobs/j_00d73433/ (bucket vc-blobs), sampled every 5 s while the job ran,
+# with the first time each was seen (Unix s). The control plane deletes all but receipt + journal at the end.
+1797688043.342	private/jobs/j_00d73433/input.bin
+1797688043.342	private/jobs/j_00d73433/journal.bin
+1797688043.342	private/jobs/j_00d73433/seg/0.bin
+1797688043.342	private/jobs/j_00d73433/seg/1.bin
+1797688043.342	private/jobs/j_00d73433/seg/2.bin
+1797688043.342	private/jobs/j_00d73433/seg/3.bin
+1797688158.342	private/jobs/j_00d73433/rcpt/0.bin
+1797688273.342	private/jobs/j_00d73433/rcpt/1.bin
+1797688393.342	private/jobs/j_00d73433/rcpt/2.bin
+1797688508.339	private/jobs/j_00d73433/rcpt/3.bin
+1797688528.342	private/jobs/j_00d73433/rcpt/0-1.bin
+1797688543.342	private/jobs/j_00d73433/rcpt/2-3.bin
+1797688563.342	private/jobs/j_00d73433/receipt.bin

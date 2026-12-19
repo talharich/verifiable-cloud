@@ -1,0 +1,26 @@
+{
+ "scenario": "first_job",
+ "jobs_in": 1,
+ "low_in": 1,
+ "high_in": 0,
+ "jobs_done": 1,
+ "all_valid": true,
+ "all_dev_mode_false": true,
+ "placement": {
+  "low": [
+   "public"
+  ]
+ },
+ "low_job_s_min": 227.4,
+ "low_job_s_avg": 227.4,
+ "low_job_s_max": 227.4,
+ "total_s_first_submit_to_last_done": 227.5,
+ "throughput_jobs_per_min": 0.26,
+ "public_workers_used": [
+  "vc-public-ksjf"
+ ],
+ "window": [
+  1797696195.59,
+  1797696423.04
+ ]
+}

@@ -1,0 +1,12 @@
+22:03:49.810 b) submitted 2 low jobs (runner pid 25297)
+22:03:49.823 c) mode now: hybrid
+22:03:49.929 c) hybrid: high job {"job_id":"j_0934e4a6","pool":"private"}
+22:03:49.939 c) POST /admin/mode/all_public -> {"mode":"all_public"}
+22:03:50.180 c) all_public: high job {"job_id":"j_3fc470fe","pool":"public"}
+22:03:50.303 c) POST /admin/mode/hybrid -> {"mode":"hybrid"}
+22:03:50.116 c) hybrid again: high job {"job_id":"j_fbbc360a","pool":"private"}
+  [  0s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 0     [  3s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 3     [  6s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 6     [  9s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 9     [ 12s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 12     [ 15s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 15     [ 18s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 18     [ 21s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 21     [ 24s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 24     [ 28s] waiting for a public worker busy on a prove for 30 s: vc-public-4tnh 28   
+22:04:21.190 b) deleting VM vc-public-4tnh (busy on prove task t_fcc3ad22)
+22:05:19.768 b) delete returned (MIG target size unchanged: it recreates a VM)
+22:14:17.134 b) jobs runner exit 0 (0 = both done, VALID, dev_mode false)
+22:14:17.208 c) all three high jobs finished

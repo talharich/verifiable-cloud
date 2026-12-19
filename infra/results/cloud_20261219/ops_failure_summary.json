@@ -1,0 +1,27 @@
+{
+ "scenario": "ops_failure",
+ "jobs_in": 2,
+ "low_in": 2,
+ "high_in": 0,
+ "jobs_done": 2,
+ "all_valid": true,
+ "all_dev_mode_false": true,
+ "placement": {
+  "low": [
+   "public"
+  ]
+ },
+ "low_job_s_min": 618.6,
+ "low_job_s_avg": 622.5,
+ "low_job_s_max": 626.5,
+ "total_s_first_submit_to_last_done": 626.5,
+ "throughput_jobs_per_min": 0.19,
+ "public_workers_used": [
+  "vc-public-4tnh",
+  "vc-public-6p70"
+ ],
+ "window": [
+  1797699830.115,
+  1797700456.649
+ ]
+}

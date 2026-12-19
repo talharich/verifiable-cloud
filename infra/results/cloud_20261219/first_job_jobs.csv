@@ -1,0 +1,2 @@
+scenario,mode,job_id,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+first_job,real,j_6dd2c6d9,low,public,done,0,0,1,vc-public-ksjf,vc-public-ksjf,211.2,1,1797696195.59,1797696423.04,-0.3,227.4,VALID,approve=True dev_mode_verifier=False

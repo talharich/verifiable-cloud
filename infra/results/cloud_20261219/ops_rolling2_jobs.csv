@@ -1,0 +1,4 @@
+scenario,mode,job_id,sensitivity,pool,status,dev_mode,task_dev_modes,segments,workers,prove_worker,prove_s,attempts_max,created_at,finished_at,queue_wait_s,job_s,verify,verify_detail
+ops_rolling2,real,j_a8e65a76,low,public,done,0,0,1,vc-public-4tnh vc-public-dzh1,vc-public-4tnh,209.5,1,1797700486.265,1797700778.103,-0.4,291.8,VALID,approve=True dev_mode_verifier=False
+ops_rolling2,real,j_e1486f92,low,public,done,0,0,1,vc-public-4tnh vc-public-bssn vc-public-g4pw,vc-public-bssn,214.8,3,1797700486.313,1797700995.462,5.1,509.1,VALID,approve=True dev_mode_verifier=False
+ops_rolling2,real,j_a47795bf,low,public,done,0,0,1,vc-public-6p70 vc-public-dzh1,vc-public-dzh1,208.5,2,1797700486.366,1797700784.774,6.0,298.4,VALID,approve=True dev_mode_verifier=False

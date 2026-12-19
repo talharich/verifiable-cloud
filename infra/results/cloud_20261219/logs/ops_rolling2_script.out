@@ -1,0 +1,14 @@
+22:14:46 submitted 3 low jobs (runner pid 27311); waiting for 2 busy public workers
+  [  0s] busy public workers: 1 
+infra/lib.sh: line 27: gcloud: command not found
+22:14:51 old template ; VMs:
+infra/lib.sh: line 27: gcloud: command not found
+infra/lib.sh: line 27: gcloud: command not found
+22:14:51 new template version ; starting rolling update (max-surge 1, max-unavailable 0)
+infra/lib.sh: line 27: gcloud: command not found
+infra/lib.sh: line 27: gcloud: command not found
+  [   6s] jobs finished 0/3 | VMs on new template: 0   infra/lib.sh: line 27: gcloud: command not found
+  [  16s] jobs finished 0/3 | VMs on new template: 0   infra/lib.sh: line 27: gcloud: command not found
+  [  26s] jobs finished 0/3 | VMs on new template: 0   infra/lib.sh: line 27: gcloud: command not found
+  [  36s] jobs finished 0/3 | VMs on new template: 0   infra/lib.sh: line 27: gcloud: command not found
+  [  47s] jobs finished 0/3 | VMs on new template: 0   

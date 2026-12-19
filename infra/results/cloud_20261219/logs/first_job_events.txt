@@ -1,0 +1,5 @@
+1797696195.610	21:03:15	placement	job j_6dd2c6d9 (low) -> public: low default: Spot pool
+1797696201.553	21:03:21	task	execute t_cf05c586 done on vc-public-ksjf in 5.0s
+1797696415.186	21:06:55	task	prove t_734ab837 done on vc-public-ksjf in 211.2s
+1797696423.039	21:07:03	task	finalize t_9a99d71b done on vc-public-ksjf in 6.0s
+1797696423.040	21:07:03	job	job j_6dd2c6d9 done: 1 segments

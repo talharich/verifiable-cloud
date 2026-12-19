@@ -1,0 +1,12 @@
+21:10:11 recorder: STUB live test, row every 2s -> infra/results/cloud_20261219/timeline.csv
+21:58:21 GCP read failed: ReadTimeout: The read operation timed out
+21:58:41 GCP read failed: ReadTimeout: The read operation timed out
+21:59:11 GCP read failed: ConnectTimeout: _ssl.c:1063: The handshake operation timed out
+21:59:21 GCP read failed: ConnectError: [Errno -3] Temporary failure in name resolution
+21:59:55 GCP read failed: ConnectError: [Errno 101] Network is unreachable
+22:00:07 GCP read failed: ConnectError: [Errno -3] Temporary failure in name resolution
+22:00:59 GCP read failed: ConnectTimeout: _ssl.c:1063: The handshake operation timed out
+22:01:11 GCP read failed: ConnectError: [Errno -3] Temporary failure in name resolution
+22:01:21 GCP read failed: ConnectError: [Errno 101] Network is unreachable
+22:02:19 GCP read failed: ReadTimeout: The read operation timed out
+22:26:12 recorder stopped
