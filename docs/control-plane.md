@@ -86,3 +86,5 @@ SQLite database `control/vc.db` (compose: `infra/.run/control-data/vc.db`), with
 | low | public | confidential, then private, if the public queue has 20 or more tasks and that pool has an idle worker | none |
 
 A job is placed once, when it is submitted, and all of its tasks stay in that pool.
+
+Demo console: `GET /ui/` (plain HTML/JS in `control/ui/`) over read-only `/api/*` endpoints in `control/ui_api.py` (overview, jobs, task graph, events, economics) and `POST /api/demo/submit`, which builds guest inputs (`control/demo_inputs.py`, same bytes as `bench/make_inputs.py`). Run sheet: `docs/demo.md`.

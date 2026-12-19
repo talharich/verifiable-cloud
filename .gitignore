@@ -11,3 +11,4 @@ control/train/data/
 blobs/
 bench/inputs/
 guests/programs.local.json
+control/.demo/
