@@ -7,8 +7,10 @@ same SQLite tables and Redis keys the workers and the dashboard use; nothing is 
   GET  /api/events            event log after an id (placement, task, lease, job, cancel, scaling)
   GET  /api/economics         metered cost of finished jobs since a time, and what it would cost elsewhere
   POST /api/demo/submit       build a guest input (control/demo_inputs.py) and submit 1..200 jobs
+  POST /api/demo/bank         send an agent's transfer + its job's receipt to DemoBank (contract 5)
 """
 import base64, json, time
+import httpx
 from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -166,11 +168,45 @@ def demo_submit(d: DemoSubmit):
                 raw = demo_inputs.hash_loop(d.loops)
             elif d.program == "agent_safety_check":
                 t = d.transfer or Transfer()
-                raw = demo_inputs.agent_safety_check(demo_inputs.safety_action(t.to, t.amount_pkr, t.memo))
+                action = demo_inputs.safety_action(t.to, t.amount_pkr, t.memo)
+                raw = demo_inputs.agent_safety_check(action)
             else:
                 raw = demo_inputs.fraud_check(d.rows)
-            out.append(submit(JobIn(program=d.program, sensitivity=d.sensitivity,
-                                    input_b64=base64.b64encode(raw).decode())))
+            job = submit(JobIn(program=d.program, sensitivity=d.sensitivity, input_b64=base64.b64encode(raw).decode()))
+            if d.program == "agent_safety_check" and d.input_b64 is None:
+                # the action is the agent's secret input: it goes back to the caller (the agent) only,
+                # never into SQLite; the caller needs it to ask DemoBank for the transfer
+                job["action"] = action
+            out.append(job)
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"jobs": out}
+
+
+class BankTransfer(BaseModel):
+    job_id: str
+    action: dict
+
+@router.post("/demo/bank")
+def demo_bank(b: BankTransfer):
+    """Contract 5 on the agent's behalf: POST {action, receipt_b64} to DemoBank. A job that is not done
+    has no receipt (an unsafe action makes the guest refuse, so no receipt can ever exist): the request
+    then goes without one, and the bank refuses it. Returns the bank's status code and answer."""
+    with Session(engine) as s:
+        job = s.get(Job, b.job_id)
+    if job is None:
+        raise HTTPException(404, "no such job")
+    body = {"action": b.action}
+    if job.status == "done" and job.receipt_key:
+        body["receipt_b64"] = base64.b64encode(infra.get(job.receipt_key)).decode()
+    url = CFG.get("bank_url", "http://localhost:8100").rstrip("/") + "/transfer"
+    try:
+        r = httpx.post(url, json=body, timeout=30)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"DemoBank not reachable at {url} ({type(e).__name__}); start demo/bank")
+    try:
+        answer = r.json()
+    except ValueError:
+        answer = {"detail": r.text[:300]}
+    return {"bank_status": r.status_code, "sent_receipt": "receipt_b64" in body, "answer": answer,
+            "job_status": job.status, "dev_mode": job.dev_mode}

@@ -100,3 +100,56 @@ def test_inputs_match_bench_make_inputs():
         fm = json.loads((REPO / "guests/fraud/weights.json").read_text())
         rows = [r["x"] for r in json.loads((REPO / "guests/fraud/test_transactions.json").read_text())]
         assert demo_inputs.fraud_check() == mi.fraud_input(fm["weights"], fm["bias_s2"], rows)
+
+
+class FakeBank:
+    """Stands in for DemoBank's POST /transfer: records what it was sent."""
+    def __init__(self, status=200, answer=None):
+        self.status, self.answer, self.sent = status, answer or {"accepted": True}, []
+    def post(self, url, json=None, timeout=None):
+        import httpx
+        self.sent.append((url, json))
+        return httpx.Response(self.status, json=self.answer, request=httpx.Request("POST", url))
+
+def test_safety_submit_returns_the_action_only_to_the_caller(client):
+    if not demo_inputs.available()["agent_safety_check"]:
+        pytest.skip("guests/ not here")
+    r = client.post("/api/demo/submit", json={"program": "agent_safety_check", "sensitivity": "high",
+                                               "transfer": {"to": "ACC-2042", "amount_pkr": 700, "memo": "rent"}}).json()
+    j = r["jobs"][0]
+    assert j["action"]["amount_pkr"] == 700 and j["action"]["nonce"].startswith("demo-")
+    evs = client.get("/api/events?kind=placement").json()
+    assert not any("ACC-2042" in json.dumps(e) for e in evs)        # never stored by the control plane
+    client.post(f"/jobs/{j['job_id']}/cancel")
+
+def test_bank_proxy_sends_the_receipt_of_a_done_job(client, monkeypatch):
+    from control import ui_api
+    j = client.post("/api/demo/submit", json={"sensitivity": "low"}).json()["jobs"][0]
+    job = {"job_id": j["job_id"], "pool": j["pool"]}
+    done(client, pop(job, "execute"), segments=1, cycles=1)
+    done(client, pop(job, "prove"))
+    fin = pop(job, "finalize"); infra.put(fin["output_key"], b"RECEIPT")   # as the worker would
+    infra.put(fin["output_key"].replace("receipt.bin", "journal.bin"), b"J")
+    done(client, fin)
+    bank = FakeBank(200, {"accepted": True, "amount_pkr": 5})
+    monkeypatch.setattr(ui_api.httpx, "post", bank.post)
+    action = {"type": "transfer", "from": "ACC-1001", "to": "ACC-2042", "amount_pkr": 5, "memo": "x", "nonce": "n1", "ts": 1}
+    out = client.post("/api/demo/bank", json={"job_id": j["job_id"], "action": action}).json()
+    assert out["bank_status"] == 200 and out["sent_receipt"] is True
+    url, body = bank.sent[0]
+    assert url.endswith("/transfer") and body["action"] == action and base64.b64decode(body["receipt_b64"]) == b"RECEIPT"
+
+def test_bank_proxy_without_receipt_and_errors(client, monkeypatch):
+    from control import ui_api
+    j = client.post("/api/demo/submit", json={"sensitivity": "low"}).json()["jobs"][0]
+    client.post(f"/jobs/{j['job_id']}/cancel")                        # no receipt will ever exist
+    bank = FakeBank(403, {"accepted": False, "detail": "no valid safety proof", "reason": "no receipt"})
+    monkeypatch.setattr(ui_api.httpx, "post", bank.post)
+    out = client.post("/api/demo/bank", json={"job_id": j["job_id"], "action": {"type": "transfer"}}).json()
+    assert out["bank_status"] == 403 and out["sent_receipt"] is False and "receipt_b64" not in bank.sent[0][1]
+    assert client.post("/api/demo/bank", json={"job_id": "nope", "action": {}}).status_code == 404
+    def down(*a, **k):
+        import httpx
+        raise httpx.ConnectError("refused")
+    monkeypatch.setattr(ui_api.httpx, "post", down)
+    assert client.post("/api/demo/bank", json={"job_id": j["job_id"], "action": {}}).status_code == 502

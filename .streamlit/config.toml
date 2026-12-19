@@ -1,0 +1,8 @@
+# Dashboard theme (dashboard/app.py, run from the repo root: .venv/bin/streamlit run dashboard/app.py).
+# Same dark navy palette as the demo console (control/ui/style.css), so the two look like one product.
+[theme]
+base = "dark"
+primaryColor = "#6f86d6"
+backgroundColor = "#050816"
+secondaryBackgroundColor = "#0b1226"
+textColor = "#e7ebf7"
