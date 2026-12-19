@@ -33,5 +33,9 @@ max_attempts: 3
 # came back under the same id without it) is requeued after this long, instead of never / after the
 # full lease (INTEGRATION_ISSUES #14). Must stay above the 15 s heartbeat expiry.
 orphan_grace_s: 20
+# An execute result must report 1..max_segments segments; anything else (e.g. segments null) is
+# treated as a worker error: retried, then the job fails (INTEGRATION_ISSUES #19). At po2 19 this
+# is ~2 billion cycles, far above any of our programs.
+max_segments: 4096
 saturated_queue_per_worker: 2   # used by place()
 long_public_queue: 20           # used by place()
