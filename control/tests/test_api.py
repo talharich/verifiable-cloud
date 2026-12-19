@@ -153,3 +153,31 @@ def test_job_prefix_refuses_odd_names():
     with pytest.raises(ValueError):
         graph.job_prefix(Job(id="j/../x", program="p", sensitivity="low", pool="public"))
     assert graph.job_prefix(Job(id="j_ab-1", program="p", sensitivity="low", pool="public")) == "public/jobs/j_ab-1/"
+
+
+def job_status(client, j):
+    return client.get(f"/jobs/{j['job_id']}").json()["status"]
+
+@pytest.mark.parametrize("bad", [{}, {"segments": None}, {"segments": 0}, {"segments": -2},
+                                 {"segments": 10 ** 6}, {"segments": 2, "cycles": -1}])
+def test_bad_execute_report_is_retried_not_stuck(client, bad):
+    """Issue 19: an "ok" execute with no usable segment count used to mark the task done, then 500
+    on range(None), leaving the job running with nothing queued. Now it is a worker error: requeued."""
+    j = submit(client); m = pop(j, "execute")
+    done(client, m, **bad)                              # 200, not 500
+    assert job_status(client, j) == "queued"
+    again = pop(j, "execute")                           # the same execute task is back in the queue
+    assert again["task_id"] == m["task_id"]
+    done(client, again, segments=2, cycles=1 << 20)     # a good report then works as before
+    assert job_status(client, j) == "running"
+    segs = {pop(j, "prove")["segment_key"].rsplit("/", 1)[1] for _ in range(2)}
+    assert segs == {"0.bin", "1.bin"}
+    client.post(f"/jobs/{j['job_id']}/cancel")
+
+def test_bad_execute_report_fails_the_job_after_max_attempts(client):
+    j = submit(client, "high"); jid = j["job_id"]
+    for _ in range(CFG["max_attempts"]):
+        done(client, pop(j, "execute"), segments=None)
+    out = client.get(f"/jobs/{jid}").json()
+    assert out["status"] == "failed" and "segments=None" in out["error"]
+    assert infra.r.llen(f"q:{j['pool']}") == 0 and not infra.r.exists(f"jobkey:{jid}")

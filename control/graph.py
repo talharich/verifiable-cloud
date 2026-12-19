@@ -91,6 +91,19 @@ def cancel_job(job_id, reason="cancelled by user"):
         infra.delete_prefix(job_prefix(job))
         return {"job_id": job.id, "status": "cancelled", "removed_from_queue": removed, "changed": True}
 
+def bad_report(t, res):
+    """Why an "ok" result can't be used, or None. An execute must say how many segments to prove:
+    a whole number from 1 to max_segments (a missing or absurd count would leave the job running with
+    nothing queued, or flood the queue)."""
+    if t.kind != "execute":
+        return None
+    n, cap = res.segments, CFG.get("max_segments", 4096)
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= cap:
+        return f"bad execute report: segments={n!r} (need a whole number 1..{cap})"
+    if res.cycles is not None and (not isinstance(res.cycles, int) or res.cycles < 0):
+        return f"bad execute report: cycles={res.cycles!r}"
+    return None
+
 def on_task_done(res):
     with LOCK, Session(engine) as s:
         t = s.get(Task, res.task_id)
@@ -111,6 +124,9 @@ def on_task_done(res):
             job.dev_mode = bool(job.dev_mode) or res.dev_mode
         if res.status != "ok":
             return retry_or_fail(s, t, job, res.error or "worker error")
+        bad = bad_report(t, res)
+        if bad:                         # issue 19: check before anything is marked done, so a bad
+            return retry_or_fail(s, t, job, bad)    # report is retried / fails the job, never hangs it
         t.status, t.worker_id, t.started_at, t.ended_at = "done", res.worker_id, res.started_at, res.ended_at
         t.cost_usd = metering.task_cost(t)
         log_event(s, "task", f"{t.kind} {t.id} done on {res.worker_id} in {res.ended_at - res.started_at:.1f}s",
