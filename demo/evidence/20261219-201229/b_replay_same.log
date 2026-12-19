@@ -1,0 +1,4 @@
+[replay] sending the SAME action + receipt again (job j_c0271284): to ACC-2042, PKR 5,000, nonce b47f3b05c2a4
+[bank] REFUSED (403): no valid safety proof: nonce already used (proof replay)
+[time] first step -> bank decision 0.0 s (no proving: an earlier receipt was reused)
+exit 0

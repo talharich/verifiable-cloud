@@ -1,0 +1,7 @@
+==============================================================================
+  DEV MODE: proofs are FAKE (RISC0_DEV_MODE=1). This run shows the logic only.
+==============================================================================
+[replay] earlier valid receipt for: to ACC-2042, PKR 5,000, nonce 0c6b405f299a
+[action] proposed action: to ACC-2042, amount PKR 15,000, memo "rent" (not proven: the old receipt is reused)
+[bank] REFUSED (403): no valid safety proof: action hash mismatch
+[time] first step -> bank decision 0.0 s (no proving: an earlier receipt was reused)

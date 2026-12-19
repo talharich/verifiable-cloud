@@ -1,0 +1,9 @@
+[1797172883.805] vc-worker agent-private-worker listening on q:private (dev_mode=false, blobs=local:/home/hp/verifiable-cloud/demo/agent/.run/blobs, control=http://127.0.0.1:18180)
+[1797172891.957] task t_j_agent_20261213-194131_1 (execute job j_agent_20261213-194131 program agent_safety_check)
+[1797172892.077]   execute: 1 segments, 262144 cycles (101773 user), journal 392 B, encrypted=true
+[1797172892.077]   ok in 0.12s -> private/jobs/j_agent_20261213-194131/journal.bin
+[1797172892.167] task t_j_agent_20261213-194131_2 (prove job j_agent_20261213-194131 program agent_safety_check)
+[1797172968.433]   ok in 76.27s -> private/jobs/j_agent_20261213-194131/rcpt/0.bin
+[1797172968.510] task t_j_agent_20261213-194131_3 (finalize job j_agent_20261213-194131 program agent_safety_check)
+[1797172968.531]   finalize: receipt verified against image ID
+[1797172968.531]   ok in 0.02s -> private/jobs/j_agent_20261213-194131/receipt.bin
