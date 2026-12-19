@@ -63,13 +63,25 @@ def main():
         t0, out, err = time.time(), {}, None
         try: out = run(msg)
         except Exception as e: err = repr(e)
-        httpx.post(f"{CFG['api_url']}/tasks/{msg['task_id']}/done", timeout=10, json={
+        report(msg, {
             "task_id": msg["task_id"], "status": "error" if err else "ok", "worker_id": WID,
             "pool": args.pool, "started_at": t0, "ended_at": time.time(),
             "output_key": msg.get("output_key"), "segments": out.get("segments"),
             "cycles": out.get("cycles"), "error": err,
             "dev_mode": True})                         # fake proofs, so never mistaken for real ones
         state.update(state="idle", task_id=None); beat()
+
+def report(msg, body, tries=6):
+    """Like vc-worker's report(): retry while the control plane is unreachable (e.g. restarting), then
+    give up without dying. A lost result is not lost work: the lease watchdog requeues a running task
+    whose worker no longer names it. A duplicate result is ignored by the control plane."""
+    for attempt in range(1, tries + 1):
+        try:
+            httpx.post(f"{CFG['api_url']}/tasks/{msg['task_id']}/done", timeout=10, json=body).raise_for_status()
+            return
+        except httpx.HTTPError as e:
+            print(f"{WID}: report {msg['task_id']} attempt {attempt} failed: {e!r}")
+            time.sleep(min(attempt, 5))
 
 if __name__ == "__main__":
     main()

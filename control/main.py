@@ -1,13 +1,22 @@
 import base64, threading
+from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlmodel import Session, select
 from control.config import CFG
 from control.db import engine, init_db, Job, Task, Event, new_id, log_event
-from control import infra, scheduler, crypto, graph, leases, metering
+from control import infra, scheduler, crypto, graph, leases, metering, ui_api
 
 app = FastAPI(title="Verifiable Cloud control plane")
+app.include_router(ui_api.router)       # demo console API (/api/...)
+app.mount("/ui", StaticFiles(directory=Path(__file__).parent / "ui", html=True), name="ui")
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/ui/")
 
 class JobIn(BaseModel):                 # contract 1
     program: str
