@@ -58,27 +58,33 @@ def main():
     rows = []
     for name, t0, t1, note in sorted(lives, key=lambda x: x[1]):
         s = (t1 - t0).total_seconds()
-        rows.append({"vm": name, "created_utc": t0.isoformat(timespec="seconds"),
+        pool = "confidential" if name.startswith("vc-conf-") else "public"
+        rows.append({"vm": name, "pool": pool, "rate_usd_per_h": RATES[pool], "created_utc": t0.isoformat(timespec="seconds"),
                      "deleted_utc": t1.isoformat(timespec="seconds"), "vm_seconds": round(s, 1),
-                     "usd": round(s / 3600 * RATES["public"], 5), "note": note})
+                     "usd": round(s / 3600 * RATES[pool], 5), "note": note})
     with open(out / "cost_vms.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
         w.writerows(rows)
-    vm_s = sum(r["vm_seconds"] for r in rows)
+    vm_s = sum(r["vm_seconds"] for r in rows if r["pool"] == "public")
+    conf_s = sum(r["vm_seconds"] for r in rows if r["pool"] == "confidential")
 
     proofs = []  # (scenario, pool, prove_s, job_s)
     for p in sorted(out.glob("*_jobs.csv")):
         for r in csv.DictReader(open(p)):
             if r.get("verify") == "VALID" and r.get("prove_s") and r.get("dev_mode", "").lower() in ("false", "0"):
-                proofs.append((r["scenario"], r["pool"], float(r["prove_s"]), float(r["job_s"])))
+                for ps in r["prove_s"].split():
+                    proofs.append((r["scenario"], r["pool"], float(ps), float(r["job_s"]),
+                                   r.get("program", "agent_safety_check")))
     per = []
-    for pool, rate in (("public", RATES["public"]), ("private", RATES["private"])):
-        xs = [x[2] for x in proofs if x[1] == pool]
+    machines = {"public": "e2-standard-4 Spot (GCP)", "confidential": "c2d-standard-4 AMD SEV (GCP)",
+                "private": "laptop container (1 worker)"}
+    for pool, rate in (("public", RATES["public"]), ("confidential", RATES["confidential"]), ("private", RATES["private"])):
+        xs = [x[2] for x in proofs if x[1] == pool and x[4] == "agent_safety_check"]
         if not xs:
-            continue
+            continue  # pool had no agent_safety_check proofs this session
         m = st.mean(xs)
-        per.append({"pool": pool, "machine": "e2-standard-4 Spot (GCP)" if pool == "public" else "laptop container (1 worker)",
+        per.append({"pool": pool, "machine": machines[pool], "program": "agent_safety_check (1 segment)",
                     "valid_proofs": len(xs), "prove_s_min": round(min(xs), 1), "prove_s_avg": round(m, 1),
                     "prove_s_max": round(max(xs), 1), "a2_worker_s_per_unit": A2_WORKER_S_PER_UNIT,
                     "measured_over_a2": round(m / A2_WORKER_S_PER_UNIT, 2), "rate_usd_per_h": rate,
@@ -88,11 +94,14 @@ def main():
         w = csv.DictWriter(f, fieldnames=per[0].keys())
         w.writeheader()
         w.writerows(per)
-    pub_jobs = sum(1 for x in proofs if x[1] == "public")
+    pub_jobs = len({(x[0], x[3]) for x in proofs if x[1] == "public"})
     summary = {"vms": len(rows), "public_vm_seconds": round(vm_s), "public_vm_hours": round(vm_s / 3600, 3),
                "rate_public_usd_per_h": RATES["public"], "public_cost_usd": round(vm_s / 3600 * RATES["public"], 4),
-               "public_valid_proofs": pub_jobs,
-               "billed_usd_per_valid_public_proof": round(vm_s / 3600 * RATES["public"] / pub_jobs, 5) if pub_jobs else None,
+               "confidential_vm_seconds": round(conf_s), "rate_confidential_usd_per_h": RATES["confidential"],
+               "confidential_cost_usd": round(conf_s / 3600 * RATES["confidential"], 4),
+               "total_cost_usd": round(vm_s / 3600 * RATES["public"] + conf_s / 3600 * RATES["confidential"], 4),
+               "public_valid_jobs": pub_jobs,
+               "billed_usd_per_valid_public_job": round(vm_s / 3600 * RATES["public"] / pub_jobs, 5) if pub_jobs else None,
                "vms_still_running": [r["vm"] for r in rows if r["note"] != "deleted"],
                "rate_source": "control/config.yaml rates_usd_per_hour (Google Cloud Billing Catalog, asia-south1, effective 2026-12-11)",
                "vm_lifetime_source": "Cloud Audit Logs, compute.instances.insert/delete (last operation step)",
