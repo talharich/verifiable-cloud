@@ -1,7 +1,8 @@
-import base64, threading
+import base64, os, threading
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -11,6 +12,16 @@ from control.db import engine, init_db, Job, Task, Event, new_id, log_event
 from control import infra, scheduler, crypto, graph, leases, metering, ui_api
 
 app = FastAPI(title="Verifiable Cloud control plane")
+
+# Optional CORS, for the console served from another origin (e.g. a Vercel link with ?api=<this API>).
+# VC_CORS_ORIGINS = comma-separated origins, e.g. "https://vc-console.vercel.app,http://localhost:5500".
+# Empty or unset (the default): no CORS middleware at all, so behaviour is unchanged.
+def cors_origins(value: Optional[str]) -> list:
+    return [o.strip().rstrip("/") for o in (value or "").split(",") if o.strip()]
+
+if _origins := cors_origins(os.environ.get("VC_CORS_ORIGINS")):
+    app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["*"], allow_headers=["*"])
+
 app.include_router(ui_api.router)       # demo console API (/api/...)
 app.mount("/ui", StaticFiles(directory=Path(__file__).parent / "ui", html=True), name="ui")
 

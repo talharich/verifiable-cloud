@@ -61,6 +61,7 @@ b { font-weight: 600; }
 .main { min-width: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 28px 10px; flex-wrap: wrap; }
 .top h1 { font-size: 26px; font-weight: 400; color: #fff; }
+.api-addr { display: block; font-size: 11px; margin-top: 2px; word-break: break-all; }
 .top-right { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .goal { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .goal span { color: #cfd6ee; font-weight: 500; }
