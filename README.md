@@ -146,8 +146,8 @@ cd worker && cargo test                                          # worker
 | [`docs/contracts.md`](docs/contracts.md) | the interfaces between the parts: job and task messages, blobs, receipts, DemoBank |
 | [`docs/control-plane.md`](docs/control-plane.md) | control plane API, placement, task graph, leases, metering |
 | [`docs/part2-demo.md`](docs/part2-demo.md) | how to start each setup, and the demo run sheet |
+| [`docs/part1-report.md`](docs/part1-report.md) | Part 1 work log: fixes, tests and measured proving results |
 | [`worker/README.md`](worker/README.md) | building and running the worker, `vc-verify` |
 | [`infra/README.md`](infra/README.md) | pools, autoscaler, costs, security per pool |
 | [`demo/agent/README.md`](demo/agent/README.md) | the AI agent demo, and what it does and doesn't show |
 | [`infra/INTEGRATION_ISSUES.md`](infra/INTEGRATION_ISSUES.md) | cross-part issues |
-| [`CLAUDE.md`](CLAUDE.md) | team rules: branches, folder ownership, results, secrets, cloud spending |
