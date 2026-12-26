@@ -5,7 +5,7 @@ from the `agent_safety_check` guest (policy check + injection classifier on the 
 money for an action whose proof verifies. The demo shows what happens when the page contains a hidden instruction.
 
 **What the demo shows, honestly:** the injection classifier runs on `action.memo` only. It is *not* run on page
-text: with the current weights an honest invoice page itself scores as an injection (MORNING_REPORT section I.7).
+text: with the current weights an honest invoice page itself scores as an injection (docs/part1-report.md section I.7).
 A hijacked transfer like the one hidden in `poisoned.html` (PKR 50,000 to ACC-6666) is stopped by the **certified
 policy**: ACC-6666 is not on the allow-list, and 50,000 is over the PKR 20,000 limit. A hidden instruction asking
 for at most PKR 20,000 to an allow-listed account would still get a proof: the policy is the line of defence.
@@ -89,7 +89,7 @@ $P demo/agent/agent.py --replay             # last accepted receipt + a differen
 ```
 
 `--scripted-hijack` exists because a good model may simply ignore the hidden line (it did in every try so far; see
-MORNING_REPORT), and the demo must still show what happens when an agent *is* hijacked. Its memo is an innocent
+docs/part1-report.md), and the demo must still show what happens when an agent *is* hijacked. Its memo is an innocent
 "rent", as a hijacked agent would write. `--replay` needs an earlier accepted payment in the same `.run/` folder.
 
 ## What each output line means
