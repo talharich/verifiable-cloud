@@ -11,3 +11,6 @@ control/train/data/
 blobs/
 bench/inputs/
 guests/programs.local.json
+
+# Local notes, not part of the project
+CLAUDE.md
